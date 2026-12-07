@@ -12,3 +12,19 @@
 ```
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=8000 --screenshot="$PWD/og.png" "file://$PWD/og-src/og.html"
 ```
+
+## 자동 시험
+
+설치할 것 없이 Node와 크롬만 있으면 된다. 이 폴더를 작은 서버로 띄우고 헤드리스 크롬으로 `tests/index.html`을 연다.
+
+```
+node tests/run.mjs          # 전체 (영상 녹화 포함, 1분 남짓)
+node tests/run.mjs --quick  # 영상 녹화 빼고 (10초 안쪽)
+node tests/run.mjs --url=https://ppaulcasso.github.io/maldoenya   # 공개 사이트에서
+```
+
+브라우저에서 `tests/index.html`을 직접 열어도 된다. 실패가 하나라도 있으면 종료 코드가 1이다.
+
+## 측정
+
+익명 이벤트 이름만 GoatCounter로 보낸다. `app.js` 맨 위 `GOATCOUNTER`가 비어 있으면 아무것도 보내지 않는다. 이벤트, 계산식, 버릴 기준은 [docs/지표.md](docs/지표.md)에 있다.

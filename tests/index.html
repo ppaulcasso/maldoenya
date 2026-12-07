@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>말되냐 자동 시험</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#fff;color:#151515}
+header{padding:16px 20px;background:#ffd93b}
+h1{margin:0;font-size:22px}
+#sum{font-weight:700;margin-top:4px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;padding:20px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
+.ok{color:#137a2f;font-weight:700}.bad{color:#c4291c;font-weight:700}.skip{color:#777;font-weight:700}
+iframe{border:3px solid #151515;border-radius:12px;background:#ffd93b}
+</style>
+</head>
+<body>
+<header><h1>말되냐 자동 시험</h1><div id="sum">도는 중…</div><div style="font-size:13px">주소 뒤에 ?quick 을 붙이면 영상 녹화 시험을 건너뜁니다.</div></header>
+<div class="wrap"><table><thead><tr><th>시험</th><th>결과</th><th>내용</th></tr></thead><tbody id="rows"></tbody></table>
+<iframe id="f" width="375" height="760" title="시험 중인 앱"></iframe></div>
+<script>
+{
+const QUICK = new URLSearchParams(location.search).has('quick');
+const APP = '../index.html?test&sec=2';
+const f = document.getElementById('f');
+const rows = document.getElementById('rows');
+const results = [];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const W = () => f.contentWindow, D = () => f.contentDocument;
+const q = (s) => D().querySelector(s);
+const qa = (s) => [...D().querySelectorAll(s)];
+async function until(fn, ms = 5000, label = '조건') { const t0 = performance.now(); while (performance.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await wait(50); } throw new Error(label + ' 기다리다 시간 초과'); }
+function assert(c, msg) { if (!c) throw new Error(msg); }
+async function load(hash = '', w = 375, h = 760) {
+  f.width = w; f.height = h;
+  try { W().sessionStorage.clear(); W().localStorage.clear(); } catch {}
+  f.src = APP + '&r=' + Math.random() + hash;
+  await new Promise((r) => (f.onload = r));
+  await until(() => W().__mdy && q('main h1, main .turn, main .title'), 5000, '앱 로딩');
+}
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const scribble = (n = 12, len = 40) => Array.from({ length: n }, () => { let x = 40 + rnd() * 175, y = 40 + rnd() * 175, a = rnd() * 6.28; return Array.from({ length: len }, () => { a += (rnd() - 0.5) * 0.8; x = Math.max(2, Math.min(253, x + Math.cos(a) * 4)); y = Math.max(2, Math.min(253, y + Math.sin(a) * 4)); return [x, y]; }); });
+function drawOn(shapes) {
+  const cv = q('#pad'), r = cv.getBoundingClientRect(), PE = W().PointerEvent;
+  const ev = (t, x, y) => cv.dispatchEvent(new PE(t, { bubbles: true, pointerId: 1, clientX: r.left + (x / 255) * r.width, clientY: r.top + (y / 255) * r.height }));
+  for (const p of shapes) { ev('pointerdown', ...p[0]); for (const pt of p.slice(1)) ev('pointermove', ...pt); ev('pointerup', ...p[p.length - 1]); }
+}
+const set = (sel, v) => { q(sel).value = v; };
+const click = (sel) => q(sel).click();
+async function firstTurn(name = '하나', word = '개미핥기') {
+  click('#go'); await until(() => q('#nm'));
+  set('#nm', name); if (word) { click('#own'); set('#cw', word); }
+  click('#go'); await until(() => q('#pad'));
+  drawOn(scribble()); click('#fin');
+  await until(() => q('#sh'), 5000, '넘기기 화면');
+}
+async function asReceiver() { W().sessionStorage.removeItem('mine'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
+async function nextTurn(name, guess) {
+  await asReceiver(); set('#nm', name); set('#gs', guess); click('#go');
+  await until(() => q('#pad')); drawOn(scribble()); click('#fin');
+  await until(() => q('#sh') || q('.title'), 5000, '차례 끝');
+}
+const overflow = () => D().documentElement.scrollWidth > f.width;
+
+const T = [];
+const test = (name, fn, slow) => T.push({ name, fn, slow });
+
+test('링크 압축 왕복(8장, 실제 크기)', async () => {
+  await load();
+  const m = W().__mdy;
+  const mk = () => scribble().map((s) => ({ w: rnd() > 0.7 ? 1 : 0, pts: s.flatMap(([x, y]) => [Math.round(x), Math.round(y)]) }));
+  const c = { p: '개미핥기', e: false, s: 29000000, t: Array.from({ length: 8 }, (_, i) => ({ n: '이름' + i, g: i ? '추측' + i : '', m: i * 7, strokes: mk() })) };
+  const code = await m.pack(c), back = await m.unpack(code);
+  assert(back.p === c.p && back.s === c.s && back.t.length === 8, '기본 값이 다름');
+  for (let i = 0; i < 8; i++) {
+    assert(back.t[i].n === c.t[i].n && back.t[i].g === c.t[i].g && back.t[i].m === c.t[i].m, i + '번째 이름·추측·시간이 다름');
+    assert(JSON.stringify(back.t[i].strokes.map((s) => s.pts)) === JSON.stringify(c.t[i].strokes.map((s) => s.pts)), i + '번째 획이 다름');
+  }
+  return `링크 ${code.length + 3}자 (기준 6,000자 미만)` + (code.length < 6000 ? '' : ' 초과!');
+});
+
+test('받침에 따라 이/가·은/는', async () => {
+  const jo = W().__mdy.jo;
+  const cases = [[jo('지민', '이', '가'), '지민이'], [jo('현우', '이', '가'), '현우가'], [jo('눈사람', '은', '는'), '눈사람은'], [jo('하은', '은', '는'), '하은은'], [jo('ABC', '이', '가'), 'ABC가']];
+  for (const [a, b] of cases) assert(a === b, `${a} ≠ ${b}`);
+  return cases.length + '개 맞음';
+});
+
+test('8명 판 끝까지 → 결과 자동 공개', async () => {
+  await load(); await firstTurn();
+  const names = ['둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟'];
+  for (let i = 0; i < 7; i++) await nextTurn(names[i], '추측' + (i + 2));
+  await until(() => q('.title'), 5000, '결과 화면');
+  assert(qa('canvas.th').length === 8, '그림 8장이 아님');
+  assert(qa('.pick').length === 7, '반전 버튼 7개가 아님');
+  assert(q('.title').textContent.includes('8명'), '제목에 8명 없음');
+  const ev = W().__mdy.events;
+  for (let k = 1; k <= 8; k++) assert(ev.includes('turn-' + k), 'turn-' + k + ' 기록 없음');
+  for (let k = 2; k <= 8; k++) assert(ev.includes('recv-' + k), 'recv-' + k + ' 기록 없음');
+  assert(ev.includes('end-8'), 'end-8 기록 없음');
+  return `링크 ${W().location.hash.length}자, 이벤트 ${ev.length}개`;
+});
+
+test('깨진·잘린 링크 안내', async () => {
+  await load('#g=zzzz'); await until(() => q('h1') && q('h1').textContent.includes('깨졌'), 3000, '깨진 링크 안내');
+  const c = { p: '눈사람', e: false, s: 0, t: [{ n: '가', g: '', m: 0, strokes: [{ w: 0, pts: scribble(1, 60)[0].flatMap(([x, y]) => [Math.round(x), Math.round(y)]) }] }] };
+  const code = await W().__mdy.pack(c);
+  await load('#g=' + code.slice(0, Math.floor(code.length / 2))); await until(() => q('h1') && q('h1').textContent.includes('깨졌'), 3000, '잘린 링크 안내');
+  assert(W().__mdy.events.includes('link-broken'), 'link-broken 기록 없음');
+  return '두 경우 모두 안내';
+});
+
+test('빈 이름·빈 추측은 못 넘어감', async () => {
+  await load(); click('#go'); await until(() => q('#nm'));
+  set('#nm', ''); click('#go'); await wait(150); assert(q('#nm') && !q('#pad'), '이름 없이 그리기로 넘어감');
+  await firstTurn('가', null);
+  await asReceiver(); set('#gs', ''); click('#go'); await wait(150); assert(q('#gs') && !q('#pad'), '추측 없이 넘어감');
+  return '둘 다 막힘';
+});
+
+test('3명부터 중간에 끝내기', async () => {
+  await load(); await firstTurn(); await nextTurn('둘', '두번째');
+  assert(!q('#end'), '2명인데 끝내기 버튼이 있음');
+  await nextTurn('셋', '세번째'); assert(q('#end'), '3명인데 끝내기 버튼이 없음');
+  click('#end'); await until(() => q('.title'), 5000, '결과 화면');
+  assert(q('.title').textContent.includes('3명'), '3명 결과가 아님');
+  assert(W().__mdy.events.includes('end-3'), 'end-3 기록 없음');
+  return '2명: 버튼 없음, 3명: 끝내기 됨';
+});
+
+test('시간이 다 되면 자동으로 넘김', async () => {
+  await load(); click('#go'); await until(() => q('#nm')); set('#nm', '타이머'); click('#go');
+  await until(() => q('#pad')); const t0 = performance.now();
+  await until(() => q('#sh'), 6000, '자동 넘김');
+  return `${W().__mdy.SEC}초 설정에서 ${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 넘어감`;
+});
+
+test('내 차례 뒤 새로고침 → 넘기기 화면 유지', async () => {
+  await load(); await firstTurn();
+  W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await wait(300);
+  assert(q('#sh'), '넘기기 화면이 아님');
+  await asReceiver(); assert(q('#gs'), '다른 사람에겐 받는 화면이어야 함');
+  return '정상';
+});
+
+test('영상 장면 3종이 오류 없이 그려짐', async () => {
+  await load(); await firstTurn(); await nextTurn('둘', '아주아주 긴 추측 문장입니다'); await nextTurn('셋', '또 다른 아주 긴 추측');
+  const m = W().__mdy, cv = document.createElement('canvas'); cv.width = 270; cv.height = 480; const ctx = cv.getContext('2d');
+  for (const tpl of [0, 1, 2]) { const r = m.scene(m.chain, 1, tpl); for (let t = 0; t < m.T; t += 125) r(ctx, t); }
+  const r2 = m.scene(m.chain, 1, 2); let tag = 0;
+  for (let t = 300; t < 3900; t += 100) { r2(ctx, t); const d = ctx.getImageData(150, 96, 104, 34).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 140 && d[i + 2] < 120) c++; if (c > 600) tag++; }
+  assert(tag > 3, '빨리감기의 "여기서 꺾임" 표시가 안 보임');
+  return `3종 × 64프레임, 꺾임 표시 ${tag}프레임`;
+});
+
+test('작은 화면에서 옆으로 안 넘침', async () => {
+  const out = [];
+  for (const [w, h] of [[320, 568], [375, 560], [414, 896]]) {
+    await load('', w, h); assert(!overflow(), `${w}px 첫 화면 넘침`);
+    click('#go'); await until(() => q('#nm')); assert(!overflow(), `${w}px 시작 화면 넘침`);
+    set('#nm', '폭' + w); click('#go'); await until(() => q('#pad')); await wait(100);
+    assert(!overflow(), `${w}px 그리기 화면 넘침`);
+    const fb = q('#fin').getBoundingClientRect().bottom; assert(fb <= h, `${w}×${h}에서 "다 그렸어"가 화면 밖(${Math.round(fb)}px)`);
+    const tools = qa('.tool').map((b) => b.getBoundingClientRect().height); assert(Math.max(...tools) < 60, `${w}px 도구 버튼 글자가 두 줄`);
+    drawOn(scribble(3)); click('#fin'); await until(() => q('#sh')); assert(!overflow(), `${w}px 넘기기 화면 넘침`);
+    await asReceiver(); assert(!overflow(), `${w}px 받는 화면 넘침`);
+    out.push(`${w}×${h}`);
+  }
+  return out.join(', ') + ' 통과';
+});
+
+for (const tpl of [0, 1, 2]) test(`영상 녹화: ${['반전 한 컷', '원래 뭐였게?', '빨리감기'][tpl]}`, async () => {
+  if (!window.MediaRecorder) return 'SKIP 이 브라우저에 녹화 기능 없음';
+  await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
+  const m = W().__mdy, blob = await m.record(m.scene(m.chain, 1, tpl), () => {});
+  assert(blob.size > 20000, '파일이 너무 작음 ' + blob.size);
+  const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(blob);
+  await new Promise((r, j) => { v.onloadedmetadata = r; v.onerror = () => j(new Error('재생 불가')); setTimeout(r, 4000); });
+  let dur = v.duration;
+  if (!isFinite(dur)) { v.currentTime = 1e9; await new Promise((r) => { v.ontimeupdate = r; setTimeout(r, 2000); }); dur = v.duration; }
+  assert(v.videoWidth === 720 && v.videoHeight === 1280, `크기 ${v.videoWidth}×${v.videoHeight}`);
+  assert(dur > 7.6 && dur < 9, '길이 ' + dur);
+  return `${blob.type}, ${(blob.size / 1024).toFixed(0)}KB, ${dur.toFixed(2)}초`;
+}, true);
+
+(async () => {
+  for (const t of T) {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td></td><td>…</td><td></td>`; tr.cells[0].textContent = t.name; rows.appendChild(tr);
+    if (t.slow && QUICK) { results.push({ name: t.name, status: 'skip', msg: '?quick' }); tr.cells[1].innerHTML = '<span class="skip">건너뜀</span>'; continue; }
+    try { const msg = (await t.fn()) || ''; const skip = String(msg).startsWith('SKIP'); results.push({ name: t.name, status: skip ? 'skip' : 'pass', msg }); tr.cells[1].innerHTML = skip ? '<span class="skip">건너뜀</span>' : '<span class="ok">통과</span>'; tr.cells[2].textContent = msg; }
+    catch (e) { results.push({ name: t.name, status: 'fail', msg: e.message }); tr.cells[1].innerHTML = '<span class="bad">실패</span>'; tr.cells[2].textContent = e.message; }
+  }
+  const pass = results.filter((r) => r.status === 'pass').length, fail = results.filter((r) => r.status === 'fail').length, skip = results.length - pass - fail;
+  document.getElementById('sum').textContent = `통과 ${pass} · 실패 ${fail} · 건너뜀 ${skip}`;
+  window.__result = { pass, fail, skip, results };
+})();
+}
+</script>
+</body>
+</html>

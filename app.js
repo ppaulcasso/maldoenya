@@ -1,7 +1,10 @@
 /* 말되냐: 링크로 넘기는 이어그리기.
    서버 없이 판 전체를 주소의 # 뒤에 압축해 담는다. 한 판 최대 8차례. */
 {
-const MAX = 8, SEC = 20, MIN_END = 3, T = 8000, SZ = 255;
+/* 측정: GoatCounter 사이트 코드를 넣으면 익명 이벤트 수만 보낸다(쿠키·개인정보 없음). 비우면 아무것도 안 보낸다. */
+const GOATCOUNTER = '';
+const Q = new URLSearchParams(location.search), TEST = Q.has('test');
+const MAX = 8, SEC = (TEST && +Q.get('sec')) || 20, MIN_END = 3, T = 8000, SZ = 255;
 const WORDS = ['개미핥기','눈사람','손난로','붕어빵','고무장갑','물고기','귀마개','발등에 불','손이 크다','눈이 높다','귀가 얇다','입이 짧다','간이 크다','발이 넓다','배가 아프다','머리를 굴리다','국수 먹다','눈치','군고구마','호떡','털모자','핫팩','고드름','입김','썰매','가채점','정시 원서','재수학원','수능 끝난 날','방학 첫날','종강','코딱지','배꼽','눈썹','우산꽂이','바다코끼리','오리발','닭살','김밥말이','손수건'];
 const HAND = (s) => `700 ${s}px Gaegu, cursive`;
 const BIG = (s) => `${s}px "Black Han Sans", sans-serif`;
@@ -21,6 +24,30 @@ const ss = {
 };
 const inApp = /KAKAOTALK/i.test(navigator.userAgent) ? 'kakao' : /Instagram|FBAN|FBAV/i.test(navigator.userAgent) ? 'insta' : '';
 let chain = null, loop = 0;
+const nowMin = () => Math.floor(Date.now() / 60000);
+
+/* ---------- 측정 ---------- */
+const events = [];
+let gcReady = null;
+function loadGC() {
+  if (gcReady || !GOATCOUNTER || TEST) return gcReady;
+  gcReady = new Promise((res) => {
+    window.goatcounter = { no_onload: true, allow_local: false };
+    const sc = document.createElement('script'); sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
+    sc.dataset.goatcounter = `https://${GOATCOUNTER}.goatcounter.com/count`;
+    sc.onload = () => { try { window.goatcounter.count({ path: location.pathname }); } catch {} res(true); };
+    sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+  });
+  return gcReady;
+}
+function track(name) {
+  events.push(name);
+  const r = loadGC(); if (!r) return;
+  r.then((ok) => { if (ok) try { window.goatcounter.count({ path: 'ev/' + name, title: name, event: true }); } catch {} });
+}
+function trackOnce(name, key) { const k = 'ev:' + name + ':' + key; if (ss.get(k)) return; ss.set(k, '1'); track(name); }
+const gapBucket = (m) => (m < 10 ? '10m' : m < 60 ? '1h' : m < 360 ? '6h' : m < 1440 ? '24h' : 'over24h');
 
 /* ---------- 주소에 판 담기 ---------- */
 const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -29,7 +56,7 @@ const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u
 const encS = (strokes) => strokes.map((s) => { const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
 const decS = (arr) => (Array.isArray(arr) ? arr : []).map((a) => { const pts = []; let x = 0, y = 0; for (let i = 1; i + 1 < a.length; i += 2) { x += a[i] | 0; y += a[i + 1] | 0; pts.push(cl(x, 0, SZ), cl(y, 0, SZ)); } return { w: a[0] ? 1 : 0, pts }; }).filter((s) => s.pts.length);
 async function pack(c) {
-  const json = JSON.stringify({ v: 1, p: c.p, e: c.e ? 1 : 0, t: c.t.map((x) => ({ n: x.n, g: x.g, s: encS(x.strokes) })) });
+  const json = JSON.stringify({ v: 1, p: c.p, e: c.e ? 1 : 0, s: c.s | 0, t: c.t.map((x) => ({ n: x.n, g: x.g, m: x.m | 0, s: encS(x.strokes) })) });
   const raw = new TextEncoder().encode(json);
   if (window.CompressionStream) return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
   return 'j' + b64u(raw);
@@ -39,7 +66,7 @@ async function unpack(code) {
   if (code[0] === 'z') { if (!window.DecompressionStream) throw new Error('old'); u8 = await pipe(u8, new DecompressionStream('deflate-raw')); }
   const o = JSON.parse(new TextDecoder().decode(u8));
   if (!o || typeof o.p !== 'string' || !Array.isArray(o.t) || !o.t.length) throw new Error('bad');
-  return { p: o.p.slice(0, 20), e: !!o.e, t: o.t.slice(0, MAX).map((x) => ({ n: String(x.n || '익명').slice(0, 10), g: String(x.g || '').slice(0, 20), strokes: decS(x.s) })) };
+  return { p: o.p.slice(0, 20), e: !!o.e, s: +o.s || 0, t: o.t.slice(0, MAX).map((x) => ({ n: String(x.n || '익명').slice(0, 10), g: String(x.g || '').slice(0, 20), m: +x.m || 0, strokes: decS(x.s) })) };
 }
 const linkOf = (code) => location.href.split('#')[0] + '#g=' + code;
 
@@ -103,6 +130,7 @@ function home() {
 }
 
 function start() {
+  track('start-screen'); if (store.get('gotLink')) track('new-after-link');
   let word = WORDS[Math.floor(Math.random() * WORDS.length)];
   show(`<p class="turn">1/${MAX}번째 · 시작</p>
   <div class="sheet">${nameField()}
@@ -117,13 +145,16 @@ function start() {
     $('#go').onclick = () => {
       const n = needName(); if (!n) return;
       const own = $('#cw').value.trim(); if (own) word = own;
-      draw(word, (strokes) => { chain = { p: word, e: false, t: [{ n, g: '', strokes }] }; afterTurn(); });
+      draw(word, (strokes) => { chain = { p: word, e: false, s: nowMin(), t: [{ n, g: '', m: 0, strokes }] }; afterTurn(); });
     };
   });
 }
 
-function received() {
+function received(code) {
   const k = chain.t.length, prev = chain.t[k - 1];
+  store.set('gotLink', '1');
+  trackOnce('recv-' + (k + 1), code);
+  if (chain.s) trackOnce('gap-' + gapBucket(nowMin() - chain.s - prev.m), code);
   show(`<p class="turn">${k + 1}/${MAX}번째 차례</p>
   <p class="kick">${esc(jo(chain.t[0].n, '이', '가'))} 시작한 그림이 ${k}명을 거쳐 너한테 왔어</p>
   <div class="sheet"><canvas class="th" data-i="${k - 1}" aria-label="${esc(prev.n)}의 그림"></canvas><p class="hint">${esc(jo(prev.n, '이', '가'))} 그린 거. 제시어와 나머지는 판이 끝나야 공개돼요.</p></div>
@@ -136,7 +167,7 @@ function received() {
     $('#go').onclick = () => {
       const n = needName(); if (!n) return;
       const g = $('#gs').value.trim(); if (!g) { $('#gs').focus(); return; }
-      draw(g, (strokes) => { chain.t.push({ n, g, strokes }); afterTurn(); });
+      draw(g, (strokes) => { chain.t.push({ n, g, m: chain.s ? nowMin() - chain.s : 0, strokes }); afterTurn(); });
     };
   });
 }
@@ -164,10 +195,11 @@ function draw(word, done) {
 }
 
 async function afterTurn() {
-  if (chain.t.length >= MAX) chain.e = true;
+  track('turn-' + chain.t.length);
+  if (chain.t.length >= MAX) { chain.e = true; track('end-' + MAX); }
   const code = await pack(chain);
   history.replaceState(null, '', '#g=' + code);
-  if (chain.e) { reveal(); return; }
+  if (chain.e) { ss.set('ended', code); reveal(); return; }
   ss.set('mine', code);
   passed(code);
 }
@@ -192,10 +224,10 @@ function passed(code) {
   <p class="hint">단톡방에 던져도 돼요. 먼저 연 사람이 이어 가고, 여러 명이 열면 판이 갈라져요. 각자 따로 이어져서 그것도 재밌어요.</p>
   ${k >= MIN_END ? '<button class="btn ghost" id="end" type="button">여기서 끝내고 결과 보기</button>' : `<p class="hint">${MIN_END}명이 넘으면 중간에 끝낼 수 있어요.</p>`}
   <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
-    $('#sh').onclick = () => shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh'));
-    $('#cp').onclick = () => copy(url, $('#cp'));
+    $('#sh').onclick = () => track('pass-share') || shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh'));
+    $('#cp').onclick = () => { track('pass-copy'); copy(url, $('#cp')); };
     const end = $('#end');
-    if (end) end.onclick = async () => { chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); reveal(); };
+    if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
   });
 }
 
@@ -220,21 +252,23 @@ function reveal() {
   <a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>
   <p class="foot">말되냐 · 판은 링크 안에만 저장돼요</p>`, () => {
     paintThumbs();
-    const ext = $('#ext'); if (ext) ext.onclick = () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
-    $('#res').onclick = () => shareLink(location.href, `우리 판 결과 나왔어: ${W[0]} → ${W[n - 1]}`, $('#res'));
+    if (inApp) track('inapp-' + inApp);
+    const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
+    $('#res').onclick = () => track('result-share') || shareLink(location.href, `우리 판 결과 나왔어: ${W[0]} → ${W[n - 1]}`, $('#res'));
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
     const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); made = null; $('#out').innerHTML = ''; $('#st').textContent = ''; };
-    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = (now) => { render(sctx, still ? 6500 : (now - t0) % T); if (!still) loop = requestAnimationFrame(tick); };
     loop = requestAnimationFrame(tick);
     $('#mk').onclick = async () => {
-      const b = $('#mk'); b.disabled = true; $('#out').innerHTML = '';
+      const b = $('#mk'); b.disabled = true; $('#out').innerHTML = ''; track('video-make-t' + tpl);
       try {
         const blob = await record(render, (p) => { $('#st').textContent = `만드는 중… ${Math.round(cl(p) * 100)}%`; });
         const ext2 = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        track('video-ok-t' + tpl + '-' + (blob.type.includes('mp4') ? 'mp4' : 'webm'));
         made = new File([blob], `maldoenya-${Date.now()}.${ext2}`, { type: blob.type });
         const url = URL.createObjectURL(blob);
         const cap = tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기`;
@@ -246,10 +280,12 @@ function reveal() {
           <button class="btn ghost" id="cc" type="button">캡션 복사</button>
           <p class="hint">음악은 안 들어 있어요. 인스타에서 유행 음원을 얹으세요.</p>`;
         const sv = $('#sv');
-        if (navigator.canShare && navigator.canShare({ files: [made] })) sv.onclick = async () => { try { await navigator.share({ files: [made], text: $('#cap').value }); } catch {} };
-        else { sv.hidden = true; }
-        $('#cc').onclick = () => copy($('#cap').value, $('#cc'));
+        if (navigator.canShare && navigator.canShare({ files: [made] })) sv.onclick = async () => { track('video-share'); try { await navigator.share({ files: [made], text: $('#cap').value }); track('video-share-done'); } catch {} };
+        else { sv.hidden = true; track('video-noshare'); }
+        $('#dl').addEventListener('click', () => track('video-save'));
+        $('#cc').onclick = () => { track('caption-copy'); copy($('#cap').value, $('#cc')); };
       } catch (e) {
+        track('video-fail-' + (e.message === 'unsupported' ? 'unsupported' : 'error'));
         $('#st').textContent = e.message === 'unsupported' ? '이 브라우저는 영상 녹화를 못 해요. 크롬이나 사파리로 열어 주세요.' : '영상 만들기에 실패했어요. 다시 눌러 주세요.';
       }
       b.disabled = false; b.textContent = '다시 만들기';
@@ -346,16 +382,18 @@ async function record(render, prog) {
 /* ---------- 길 찾기 ---------- */
 async function route() {
   const m = location.hash.match(/^#g=([A-Za-z0-9_-]+)$/);
-  if (!m) { chain = null; home(); return; }
+  if (!m) { chain = null; trackOnce('home', 'x'); home(); return; }
   try { chain = await unpack(m[1]); }
   catch (e) {
+    track('link-broken');
     show(`<h1 style="font-size:48px">링크가 깨졌어요</h1><p class="lead">${e.message === 'old' ? '이 브라우저가 너무 오래됐어요. 크롬이나 사파리 최신판으로 열어 주세요.' : '주소가 중간에 잘린 것 같아요. 보낸 사람에게 다시 받아 주세요.'}</p><a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>`);
     return;
   }
-  if (chain.e || chain.t.length >= MAX) reveal();
+  if (chain.e || chain.t.length >= MAX) { if (ss.get('ended') !== m[1]) trackOnce('result-open', m[1]); reveal(); }
   else if (ss.get('mine') === m[1]) passed(m[1]);
-  else received();
+  else received(m[1]);
 }
+window.__mdy = { pack, unpack, jo, scene, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }
