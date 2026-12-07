@@ -4,3 +4,11 @@
 
 - 서버 없음: 판 전체를 주소의 `#` 뒤에 압축해 담는다.
 - 파일: `index.html`, `style.css`, `app.js`
+
+## 링크 미리보기 이미지
+
+`og.png`(1200×630)는 `og-src/og.html`을 크롬으로 찍은 것이다. 고친 뒤 다시 만들려면:
+
+```
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=8000 --screenshot="$PWD/og.png" "file://$PWD/og-src/og.html"
+```

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>말되냐 미리보기 이미지</title>
+<!-- 카톡·인스타 링크 미리보기용 1200×630. 고친 뒤 README의 명령으로 og.png를 다시 만든다. -->
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gaegu:wght@700&family=Noto+Sans+KR:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{background:#ffd93b;color:#151515;font-family:"Noto Sans KR",sans-serif;position:relative}
+.txt{position:absolute;left:72px;top:96px;width:520px}
+h1{font:400 172px/1 "Black Han Sans",sans-serif;letter-spacing:-.01em}
+.hand{font:700 56px/1.15 Gaegu,cursive;margin-top:22px}
+.sub{font-weight:700;font-size:28px;line-height:1.4;margin-top:22px;color:#2a2716}
+.pages{position:absolute;right:56px;top:84px;width:560px;height:500px}
+.pg{position:absolute;width:250px;height:300px;background:#fffefa;border:6px solid #151515;border-radius:22px;box-shadow:0 10px 0 rgba(0,0,0,.16)}
+.pg svg{position:absolute;left:15px;top:44px;width:208px;height:208px}
+.holes{position:absolute;top:12px;left:18px;right:18px;display:flex;justify-content:space-between}
+.holes i{width:13px;height:13px;border:3px solid #c9c6ba;border-radius:50%}
+.a{left:0;top:30px;transform:rotate(-5deg)}
+.b{right:0;top:96px;transform:rotate(4deg)}
+.lab{position:absolute;bottom:14px;left:0;right:0;text-align:center;font:700 32px/1 Gaegu,cursive}
+.arrow{position:absolute;left:238px;top:150px;font:700 84px/1 Gaegu,cursive}
+.stamp{position:absolute;right:-26px;top:40px;width:132px;height:132px;border-radius:50%;background:#fffefa;border:6px solid #ff5a36;transform:rotate(-14deg);display:grid;place-items:center;text-align:center;color:#ff5a36}
+.stamp::before{content:"";position:absolute;inset:7px;border:2px solid #ff5a36;border-radius:50%}
+.stamp b{font:400 34px/1 "Black Han Sans",sans-serif;display:block}
+.stamp span{font:700 26px/1 Gaegu,cursive;display:block;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="txt">
+<h1>말되냐</h1>
+<p class="hand">그림이 너한테 넘어왔어</p>
+<p class="sub">앞 그림만 보고 맞혀서<br>20초 안에 그려 넘기기</p>
+</div>
+<div class="pages">
+<div class="pg a"><div class="holes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<svg viewBox="0 0 200 200" fill="none" stroke="#151515" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="100" cy="145" r="45"/><circle cx="100" cy="72" r="30"/><path d="M90 64l.1 0M110 64l.1 0M100 128l.1 0M100 150l.1 0" stroke-width="8"/><path d="M100 74l24 6l-24 5M60 132l-34-24m9 6l-8 11M140 132l34-24m-9 6l8 11M70 44l60 0l-8-22l-44 0z"/></svg>
+<p class="lab">눈사람</p></div>
+<p class="arrow">→</p>
+<div class="pg b"><div class="holes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<svg viewBox="0 0 200 200" fill="none" stroke="#151515" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" id="eyes"><circle cx="100" cy="45" r="22"/><path d="M100 67L100 135M100 86L62 112M100 86L138 112M100 135L74 186M100 135L126 186"/></svg>
+<p class="lab">눈 달린 사람</p></div>
+<div class="stamp"><div><b>말 됨</b><span>인정</span></div></div>
+</div>
+<script>
+const s=document.getElementById('eyes');
+[[91,42,6],[109,42,6],[100,98,9],[76,106,9],[124,106,9],[100,122,8],[86,162,9],[114,162,9]].forEach(([x,y,r])=>{s.insertAdjacentHTML('beforeend',`<circle cx="${x}" cy="${y}" r="${r}" stroke-width="3.5" fill="#fffefa"/><path d="M${x} ${y}l.1 0" stroke-width="6"/>`)});
+</script>
+</body>
+</html>
