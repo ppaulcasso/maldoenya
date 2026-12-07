@@ -27,4 +27,4 @@ node tests/run.mjs --url=https://ppaulcasso.github.io/maldoenya   # 공개 사�
 
 ## 측정
 
-익명 이벤트 이름만 GoatCounter로 보낸다. `app.js` 맨 위 `GOATCOUNTER`가 비어 있으면 아무것도 보내지 않는다. 이벤트, 계산식, 버릴 기준은 [docs/지표.md](docs/지표.md)에 있다.
+익명 이벤트 이름만 GoatCounter로 보낸다. `app.js` 맨 위 `GOATCOUNTER`가 비어 있으면 아무것도 보내지 않는다. 이벤트, 계산식, 버릴 기준은 [docs/지표.md](docs/지표.md)에 있다. 수요와 비교 제품 조사는 [docs/리서치.md](docs/리서치.md).
