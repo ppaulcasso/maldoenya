@@ -1,4 +1,5 @@
 :root{--y:#ffd93b;--k:#151515;--c:#ff5a36;--paper:#fffefa;--soft:#5e5a4c;color-scheme:light}
+[hidden]{display:none !important}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--y);color:var(--k);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 body{min-height:100svh}
@@ -59,3 +60,15 @@ video{display:block;width:min(100%,300px);margin:12px auto;border-radius:20px;bo
 .status{font-size:15px;font-weight:700;text-align:center;margin:8px 0;min-height:1.5em}
 .foot{font-size:13px;color:var(--soft);text-align:center;margin-top:26px}
 .foot a{color:inherit}
+.mini{border:2px solid var(--k);border-radius:999px;background:#fff;font:700 13px "Noto Sans KR",sans-serif;padding:0 11px;min-height:36px;color:var(--k);cursor:pointer;white-space:nowrap}
+.namechip{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px}
+.namechip span{color:var(--soft);font-weight:700}
+.namechip label{margin:0;white-space:nowrap}
+.namechip input[type=text]{margin:0;flex:1;padding:8px 12px}
+.wordrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}
+.wordrow .word{margin:0;flex:1}
+.picks{display:flex;gap:6px;flex-shrink:0}
+input.wordin{font:400 30px/1.15 "Black Han Sans",sans-serif;padding:4px 10px;margin:0;border-width:3px;flex:1}
+.wordrow .word{font-size:clamp(26px,8.5vw,40px)}
+.stage{width:min(100%,300px,max(150px,calc((100svh - 310px) * .5625)))}
+#vid .btn{margin-top:12px}

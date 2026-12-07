@@ -47,18 +47,19 @@ function drawOn(shapes) {
   const ev = (t, x, y) => cv.dispatchEvent(new PE(t, { bubbles: true, pointerId: 1, clientX: r.left + (x / 255) * r.width, clientY: r.top + (y / 255) * r.height }));
   for (const p of shapes) { ev('pointerdown', ...p[0]); for (const pt of p.slice(1)) ev('pointermove', ...pt); ev('pointerup', ...p[p.length - 1]); }
 }
-const set = (sel, v) => { q(sel).value = v; };
+const set = (sel, v) => { const el = q(sel); el.value = v; el.dispatchEvent(new (W().Event)('input', { bubbles: true })); };
 const click = (sel) => q(sel).click();
+const rename = (name) => { if (name) { click('#nmc'); set('#nm', name); } };
 async function firstTurn(name = '하나', word = '개미핥기') {
-  click('#go'); await until(() => q('#nm'));
-  set('#nm', name); if (word) { click('#own'); set('#cw', word); }
-  click('#go'); await until(() => q('#pad'));
+  rename(name); click('#go'); await until(() => q('#pad'));
+  if (word) { click('#own'); set('#cw', word); }
   drawOn(scribble()); click('#fin');
   await until(() => q('#sh'), 5000, '넘기기 화면');
+  if (word) assert(W().__mdy.chain.p === word, '직접 쓴 제시어가 안 들어감: ' + W().__mdy.chain.p);
 }
 async function asReceiver() { W().sessionStorage.removeItem('mine'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
 async function nextTurn(name, guess) {
-  await asReceiver(); set('#nm', name); set('#gs', guess); click('#go');
+  await asReceiver(); rename(name); set('#gs', guess); click('#go');
   await until(() => q('#pad')); drawOn(scribble()); click('#fin');
   await until(() => q('#sh') || q('.title'), 5000, '차례 끝');
 }
@@ -112,12 +113,23 @@ test('깨진·잘린 링크 안내', async () => {
   return '두 경우 모두 안내';
 });
 
-test('빈 이름·빈 추측은 못 넘어감', async () => {
-  await load(); click('#go'); await until(() => q('#nm'));
-  set('#nm', ''); click('#go'); await wait(150); assert(q('#nm') && !q('#pad'), '이름 없이 그리기로 넘어감');
-  await firstTurn('가', null);
+test('이름 안 적어도 참여, 빈 추측은 막힘, 엔터로 넘어감', async () => {
+  await load(); await firstTurn(null, null);
+  const n1 = W().__mdy.chain.t[0].n; assert(n1, '자동 이름이 비어 있음');
   await asReceiver(); set('#gs', ''); click('#go'); await wait(150); assert(q('#gs') && !q('#pad'), '추측 없이 넘어감');
-  return '둘 다 막힘';
+  set('#gs', '엔터 추측'); q('#gs').dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'Enter', bubbles: true }));
+  await until(() => q('#pad'), 3000, '엔터로 그리기 화면'); drawOn(scribble(2)); click('#fin'); await until(() => q('#sh'));
+  const n2 = W().__mdy.chain.t[1].n; assert(n2 && n2 !== n1, `같은 판에 같은 자동 이름(${n1}, ${n2})`);
+  return `자동 이름 ${n1} → ${n2}`;
+});
+
+test('제시어 바꾸기는 첫 획 전까지만, 타이머는 첫 획부터', async () => {
+  await load(); click('#go'); await until(() => q('#pad'));
+  const seen = new Set([q('#wd').textContent]); for (let i = 0; i < 6; i++) { click('#re'); seen.add(q('#wd').textContent); }
+  assert(seen.size > 1, '"다른 단어"가 단어를 안 바꿈');
+  await wait(W().__mdy.SEC * 1000 + 400); assert(q('#pad') && q('#ts').textContent === String(W().__mdy.SEC), '첫 획 전에 타이머가 돎');
+  drawOn(scribble(1)); assert(!q('#re'), '첫 획 뒤에도 단어 바꾸기가 남음');
+  return `단어 ${seen.size}가지, 첫 획 전 타이머 멈춤`;
 });
 
 test('3명부터 중간에 끝내기', async () => {
@@ -131,8 +143,8 @@ test('3명부터 중간에 끝내기', async () => {
 });
 
 test('시간이 다 되면 자동으로 넘김', async () => {
-  await load(); click('#go'); await until(() => q('#nm')); set('#nm', '타이머'); click('#go');
-  await until(() => q('#pad')); const t0 = performance.now();
+  await load(); click('#go');
+  await until(() => q('#pad')); drawOn(scribble(1)); const t0 = performance.now();
   await until(() => q('#sh'), 6000, '자동 넘김');
   return `${W().__mdy.SEC}초 설정에서 ${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 넘어감`;
 });
@@ -159,8 +171,9 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
   const out = [];
   for (const [w, h] of [[320, 568], [375, 560], [414, 896]]) {
     await load('', w, h); assert(!overflow(), `${w}px 첫 화면 넘침`);
-    click('#go'); await until(() => q('#nm')); assert(!overflow(), `${w}px 시작 화면 넘침`);
-    set('#nm', '폭' + w); click('#go'); await until(() => q('#pad')); await wait(100);
+    rename('폭' + w); assert(!overflow(), `${w}px 이름 바꾸기 넘침`);
+    click('#go'); await until(() => q('#pad')); await wait(100);
+    click('#own'); set('#cw', '머리를 굴리다'); await wait(50); assert(!overflow(), `${w}px 직접 쓰기 넘침`);
     assert(!overflow(), `${w}px 그리기 화면 넘침`);
     const fb = q('#fin').getBoundingClientRect().bottom; assert(fb <= h, `${w}×${h}에서 "다 그렸어"가 화면 밖(${Math.round(fb)}px)`);
     const tools = qa('.tool').map((b) => b.getBoundingClientRect().height); assert(Math.max(...tools) < 60, `${w}px 도구 버튼 글자가 두 줄`);
@@ -170,6 +183,24 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
   }
   return out.join(', ') + ' 통과';
 });
+
+test('결과가 열리면 영상이 저절로 준비됨', async () => {
+  if (!window.MediaRecorder) return 'SKIP 이 브라우저에 녹화 기능 없음';
+  await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
+  click('#end'); await until(() => q('.title'));
+  const top = q('#vid').getBoundingClientRect().top; assert(top < 760, '영상이 첫 화면에 안 보임(' + Math.round(top) + 'px)');
+  for (const h of [667, 568]) { f.height = h; await wait(150); const b = q('#sv').getBoundingClientRect().bottom; assert(b <= h, `높이 ${h}에서 보내기 버튼이 화면 밖(${Math.round(b)}px)`); }
+  f.height = 760;
+  const t0 = performance.now();
+  await until(() => (q('#sv') && !q('#sv').disabled && !q('#sv').hidden) || (q('#dl') && !q('#dl').hidden), 15000, '영상 준비');
+  const vis = (sel) => q(sel).getBoundingClientRect().height > 0;
+  assert(vis('#sv') !== vis('#dl') || q('#dl').className.includes('ghost'), '보내기·저장 버튼이 둘 다 주 버튼으로 보임');
+  assert(!(vis('#sv') && q('#sv').disabled), '다 만들었는데 "만드는 중" 버튼이 보임');
+  const ready = vis('#sv') ? '보내기 버튼' : '저장 버튼';
+  const ev = W().__mdy.events; assert(ev.includes('video-prep-t0') && ev.some((e) => e.startsWith('video-ok-t0')), '영상 이벤트 없음');
+  click('.chip[data-t="2"]'); assert(q('#sv').hidden || q('#sv').disabled, '형식을 바꿨는데 예전 영상이 남음');
+  return `${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 ${ready} 준비`;
+}, true);
 
 for (const tpl of [0, 1, 2]) test(`영상 녹화: ${['반전 한 컷', '원래 뭐였게?', '빨리감기'][tpl]}`, async () => {
   if (!window.MediaRecorder) return 'SKIP 이 브라우저에 녹화 기능 없음';

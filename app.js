@@ -94,12 +94,12 @@ function paintThumbs() {
     paint(ctx, st, cv.width * 0.04, cv.width * 0.04, cv.width * 0.92);
   });
 }
-function pad(cv) {
-  const ctx = cv.getContext('2d'); let strokes = [], cur = null, w = 0;
+function pad(cv, onFirst) {
+  const ctx = cv.getContext('2d'); let strokes = [], cur = null, w = 0, began = false;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(cl((e.clientX - r.left) / r.width) * SZ), Math.round(cl((e.clientY - r.top) / r.height) * SZ)]; };
   const redraw = () => { ctx.fillStyle = '#fffefa'; ctx.fillRect(0, 0, cv.width, cv.height); paint(ctx, strokes, 0, 0, cv.width); };
   const fit = () => { const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(); cv.width = cv.height = Math.round(r.width * d); redraw(); };
-  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} cur = { w, pts: pos(e) }; strokes.push(cur); redraw(); });
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!began) { began = true; if (onFirst) onFirst(); } try { cv.setPointerCapture(e.pointerId); } catch {} cur = { w, pts: pos(e) }; strokes.push(cur); redraw(); });
   cv.addEventListener('pointermove', (e) => {
     if (!cur) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -114,40 +114,42 @@ function pad(cv) {
 
 /* ---------- 화면 ---------- */
 function show(html, after) { cancelAnimationFrame(loop); app.innerHTML = html; window.scrollTo(0, 0); if (after) after(); }
-const nameField = (id = 'nm') => `<label for="${id}">내 이름</label><input type="text" id="${id}" maxlength="8" autocomplete="nickname" placeholder="친구들이 알아볼 이름" value="${esc(store.get('name'))}">`;
-function needName(id = 'nm') { const el = $('#' + id), v = el.value.trim(); if (!v) { el.focus(); el.placeholder = '이름을 먼저 적어 주세요'; return null; } store.set('name', v); return v; }
+const ANIMALS = ['너구리','펭귄','수달','고양이','햄스터','다람쥐','오리','알파카','판다','코알라','부엉이','고래','두더지','미어캣','카피바라','해달'];
+/* 이름은 안 적어도 된다. 처음엔 동물 이름을 주고, 같은 판에 이미 있으면 다른 동물로 바꾼다. */
+function myName(taken = []) {
+  const n = store.get('name');
+  if (n && !(store.get('autoName') && taken.includes(n))) return n;
+  const pool = ANIMALS.filter((a) => !taken.includes(a)), from = pool.length ? pool : ANIMALS;
+  const pick = from[Math.floor(Math.random() * from.length)];
+  store.set('name', pick); store.set('autoName', '1'); return pick;
+}
+const nameChip = (n) => `<p class="namechip" id="nmbox"><span>내 이름</span><b>${esc(n)}</b><button type="button" class="mini" id="nmc">바꾸기</button></p>`;
+function bindName() {
+  const b = $('#nmc'); if (!b) return;
+  b.onclick = () => {
+    $('#nmbox').innerHTML = `<label for="nm">내 이름</label><input type="text" id="nm" maxlength="8" autocomplete="nickname" value="${esc(store.get('name'))}">`;
+    const el = $('#nm'); el.focus(); el.select();
+    el.addEventListener('input', () => { const v = el.value.trim(); if (v) { store.set('name', v); store.set('autoName', ''); } });
+  };
+}
+const rndWord = () => WORDS[Math.floor(Math.random() * WORDS.length)];
 
 function home() {
   show(`<h1>말되냐</h1>
   <p class="lead">앞사람 그림만 보고 뭔지 맞혀서, 20초 안에 그려서, 링크로 넘기기. 판이 끝나면 제일 말 되는 반전 한 컷이 8초 영상이 돼요.</p>
   <button class="btn" id="go" type="button">새 판 시작</button>
+  ${nameChip(myName())}
   <ul class="facts"><li>로그인 없음</li><li>최대 ${MAX}명</li><li>카톡으로 넘기기</li></ul>
   <ol class="how">
-    <li><b>1</b><span>제시어를 20초 안에 그리면 링크가 생겨요.</span></li>
-    <li><b>2</b><span>링크를 받은 친구는 앞 그림 하나만 보고 "이건 ___" 적고, 그걸 그려서 또 넘겨요.</span></li>
-    <li><b>3</b><span>끝나면 전체 공개. 반전 한 곳을 골라 릴스·쇼츠용 세로 영상으로 저장해요.</span></li>
-  </ol>`, () => $('#go').onclick = start);
+    <li><b>1</b><span>제시어가 나오면 그리기 시작. 첫 획부터 20초예요.</span></li>
+    <li><b>2</b><span>다 그리면 바로 카톡 보내기 창이 떠요. 친구는 앞 그림 하나만 보고 "이건 ___" 적고 이어 그려요.</span></li>
+    <li><b>3</b><span>끝나면 전체 공개. 세로 영상이 저절로 만들어져서 버튼 하나로 릴스·쇼츠에 올려요.</span></li>
+  </ol>`, () => { bindName(); $('#go').onclick = start; });
 }
 
 function start() {
   track('start-screen'); if (store.get('gotLink')) track('new-after-link');
-  let word = WORDS[Math.floor(Math.random() * WORDS.length)];
-  show(`<p class="turn">1/${MAX}번째 · 시작</p>
-  <div class="sheet">${nameField()}
-    <p class="lab">제시어</p><div class="word" id="wd">${esc(word)}</div>
-    <div class="row"><button class="btn ghost" id="re" type="button">다른 단어</button><button class="btn ghost" id="own" type="button">직접 쓰기</button></div>
-    <div id="ownbox" hidden><label for="cw">내가 정한 제시어</label><input type="text" id="cw" maxlength="16" placeholder="예: 개미핥기"></div>
-    <p class="hint">쪼개서 읽으면 다르게 보이는 단어일수록 웃겨요. 개미핥기, 발등에 불 같은 것.</p>
-  </div>
-  <button class="btn coral" id="go" type="button">20초 그리기 시작</button>`, () => {
-    $('#re').onclick = () => { word = WORDS[Math.floor(Math.random() * WORDS.length)]; $('#wd').textContent = word; };
-    $('#own').onclick = () => { $('#ownbox').hidden = false; $('#cw').focus(); };
-    $('#go').onclick = () => {
-      const n = needName(); if (!n) return;
-      const own = $('#cw').value.trim(); if (own) word = own;
-      draw(word, (strokes) => { chain = { p: word, e: false, s: nowMin(), t: [{ n, g: '', m: 0, strokes }] }; afterTurn(); });
-    };
-  });
+  draw(rndWord(), (strokes, word, byHand) => { chain = { p: word, e: false, s: nowMin(), t: [{ n: myName(), g: '', m: 0, strokes }] }; afterTurn(byHand); }, true);
 }
 
 function received(code) {
@@ -158,50 +160,66 @@ function received(code) {
   show(`<p class="turn">${k + 1}/${MAX}번째 차례</p>
   <p class="kick">${esc(jo(chain.t[0].n, '이', '가'))} 시작한 그림이 ${k}명을 거쳐 너한테 왔어</p>
   <div class="sheet"><canvas class="th" data-i="${k - 1}" aria-label="${esc(prev.n)}의 그림"></canvas><p class="hint">${esc(jo(prev.n, '이', '가'))} 그린 거. 제시어와 나머지는 판이 끝나야 공개돼요.</p></div>
-  <div class="sheet">${nameField()}
-    <label for="gs">이게 뭐로 보여?</label><input type="text" id="gs" maxlength="16" placeholder="한 줄로. 예: 눈 달린 사람">
+  <div class="sheet">
+    <label for="gs">이게 뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" placeholder="한 줄로. 예: 눈 달린 사람">
     <p class="hint">정답 맞히기가 아니에요. 보이는 대로, 말 되게.</p>
+    ${nameChip(myName(chain.t.map((x) => x.n)))}
   </div>
-  <button class="btn coral" id="go" type="button">이걸 20초 안에 그리기</button>`, () => {
-    paintThumbs();
-    $('#go').onclick = () => {
-      const n = needName(); if (!n) return;
-      const g = $('#gs').value.trim(); if (!g) { $('#gs').focus(); return; }
-      draw(g, (strokes) => { chain.t.push({ n, g, m: chain.s ? nowMin() - chain.s : 0, strokes }); afterTurn(); });
+  <button class="btn coral" id="go" type="button">이걸 그리기</button>`, () => {
+    paintThumbs(); bindName();
+    const go = () => {
+      const g = $('#gs').value.trim(); if (!g) { $('#gs').focus(); $('#gs').placeholder = '뭐로 보이는지 한 줄 적어 주세요'; return; }
+      const n = myName(chain.t.map((x) => x.n));
+      draw(g, (strokes, _w, byHand) => { chain.t.push({ n, g, m: chain.s ? nowMin() - chain.s : 0, strokes }); afterTurn(byHand); });
     };
+    $('#go').onclick = go;
+    $('#gs').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
   });
 }
 
-function draw(word, done) {
-  show(`<p class="lab">그릴 것</p><div class="word">${esc(word)}</div>
+function draw(word, done, pickable) {
+  show(`<p class="lab" id="lab">그릴 것 · 첫 획부터 ${SEC}초</p>
+  <div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${pickable ? '<div class="picks" id="picks"><button class="mini" id="re" type="button">다른 단어</button><button class="mini" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
   <div class="timer"><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${SEC}</span></div>
   <canvas class="pad" id="pad" aria-label="그림판"></canvas>
   <div class="tools"><button class="tool" id="thin" type="button" aria-pressed="true">얇게</button><button class="tool" id="thick" type="button" aria-pressed="false">굵게</button><button class="tool" id="undo" type="button">되돌리기</button><button class="tool" id="clr" type="button">지우기</button></div>
   <button class="btn coral" id="fin" type="button">다 그렸어</button>`, () => {
-    const P = pad($('#pad')); let over = false;
+    let over = false, iv = 0;
+    const lock = () => {
+      const cw = $('#cw'); if (cw) { word = cw.value.trim() || word; cw.outerHTML = `<div class="word" id="wd">${esc(word)}</div>`; }
+      const pk = $('#picks'); if (pk) pk.remove();
+      $('#lab').textContent = '그릴 것';
+    };
+    const begin = () => {
+      lock(); const t0 = performance.now();
+      iv = setInterval(() => {
+        const left = SEC - (performance.now() - t0) / 1000;
+        if (!$('#tb')) { clearInterval(iv); return; }
+        $('#tb').style.width = cl(left / SEC) * 100 + '%'; $('#ts').textContent = Math.max(0, Math.ceil(left));
+        if (left <= 0) finish(false);
+      }, 100);
+    };
+    const P = pad($('#pad'), begin);
     const setW = (v) => { P.width = v; $('#thin').setAttribute('aria-pressed', v ? 'false' : 'true'); $('#thick').setAttribute('aria-pressed', v ? 'true' : 'false'); };
     $('#thin').onclick = () => setW(0); $('#thick').onclick = () => setW(1);
     $('#undo').onclick = () => P.undo(); $('#clr').onclick = () => P.clear();
-    const t0 = performance.now();
-    const finish = () => { if (over) return; over = true; clearInterval(iv); P.stop(); $('#fin').disabled = true; $('#fin').textContent = '넘기는 중…'; done(P.strokes.map((s) => ({ w: s.w, pts: s.pts.slice() }))); };
-    const iv = setInterval(() => {
-      const left = SEC - (performance.now() - t0) / 1000;
-      if (!$('#tb')) { clearInterval(iv); return; }
-      $('#tb').style.width = cl(left / SEC) * 100 + '%'; $('#ts').textContent = Math.max(0, Math.ceil(left));
-      if (left <= 0) finish();
-    }, 100);
-    $('#fin').onclick = finish;
+    if (pickable) {
+      $('#re').onclick = () => { word = rndWord(); const cw = $('#cw'); if (cw) { cw.outerHTML = '<div class="word" id="wd"></div>'; $('#own').hidden = false; } $('#wd').textContent = word; };
+      $('#own').onclick = () => { $('#wd').outerHTML = '<input type="text" id="cw" class="word wordin" maxlength="16" placeholder="제시어 쓰기" aria-label="내가 정한 제시어">'; $('#own').hidden = true; $('#cw').focus(); };
+    }
+    function finish(byHand) { if (over) return; over = true; clearInterval(iv); lock(); P.stop(); $('#fin').disabled = true; $('#fin').textContent = '넘기는 중…'; done(P.strokes.map((s) => ({ w: s.w, pts: s.pts.slice() })), word, byHand); }
+    $('#fin').onclick = () => finish(true);
   });
 }
 
-async function afterTurn() {
+async function afterTurn(byHand) {
   track('turn-' + chain.t.length);
   if (chain.t.length >= MAX) { chain.e = true; track('end-' + MAX); }
   const code = await pack(chain);
   history.replaceState(null, '', '#g=' + code);
   if (chain.e) { ss.set('ended', code); reveal(); return; }
   ss.set('mine', code);
-  passed(code);
+  passed(code, byHand && !TEST);
 }
 
 async function shareLink(url, text, btn) {
@@ -213,7 +231,7 @@ async function copy(s, btn) {
   catch { const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } }
 }
 
-function passed(code) {
+function passed(code, auto) {
   const k = chain.t.length, url = linkOf(code);
   show(`<p class="turn">${k}/${MAX} 완료</p><h1 style="font-size:52px">넘길 차례</h1>
   <div class="dots">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>
@@ -226,6 +244,8 @@ function passed(code) {
   <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
     $('#sh').onclick = () => track('pass-share') || shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh'));
     $('#cp').onclick = () => { track('pass-copy'); copy(url, $('#cp')); };
+    /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
+    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh')); else copy(url, $('#cp')); }
     const end = $('#end');
     if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
   });
@@ -235,19 +255,21 @@ function passed(code) {
 const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['빨리감기', '전부 넘기다 꺾인 곳에서 멈춤']];
 function reveal() {
   const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)];
-  let j = n > 1 ? 1 : 0, tpl = 0, made = null;
+  let j = n > 1 ? 1 : 0, tpl = 0, made = null, gen = 0, vurl = '';
   const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="read"><p><small>${esc(x.n)}의 눈엔</small>“${esc(x.g)}”</p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button></div>`}
     <div class="step"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><p class="who">${esc(jo(x.n, '이', '가'))} 그린 거 · 그릴 말: ${esc(W[i])}</p></div>`).join('');
   show(`<p class="turn">결과 · ${n}명</p>
   <p class="title">${esc(jo(W[0], '이', '가'))} ${n}명 거치니까 <b>${esc(W[n - 1])}</b></p>
   ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안의 브라우저에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? '<button class="btn" id="ext" type="button">다른 브라우저로 열기</button>' : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
-  <div class="album start"><div class="step"><p class="lab">제시어</p><p class="word">${esc(W[0])}</p></div>${steps}</div>
-  ${n > 1 ? `<div class="sheet" id="vid"><p class="lab">8초 세로 영상</p>
-    <div class="chips" role="group" aria-label="영상 형식">${TPL.map((t, i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === 0}">${t[0]}</button>`).join('')}</div>
-    <p class="hint" id="tdesc">${TPL[0][1]}</p>
+  ${n > 1 ? `<div class="sheet" id="vid">
     <canvas class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기"></canvas>
-    <button class="btn coral" id="mk" type="button">이 영상 만들기</button>
-    <p class="status" id="st" role="status"></p><div id="out"></div></div>` : ''}
+    <button class="btn coral" id="sv" type="button" disabled>영상 만드는 중…</button>
+    <a class="btn ghost" id="dl" href="#" hidden>파일로 저장</a>
+    <p class="status" id="st" role="status"></p>
+    <div class="chips" role="group" aria-label="영상 형식">${TPL.map((t, i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === 0}">${t[0]}</button>`).join('')}</div>
+    <p class="hint" id="tdesc">${TPL[0][1]}. 아래 그림에서 "이 반전으로"를 누르면 꺾인 곳이 바뀌어요.</p>
+    <p class="hint" id="caph"></p></div>` : ''}
+  <div class="album start"><div class="step"><p class="lab">제시어</p><p class="word">${esc(W[0])}</p></div>${steps}</div>
   <button class="btn ghost" id="res" type="button">결과 링크 보내기</button>
   <a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>
   <p class="foot">말되냐 · 판은 링크 안에만 저장돼요</p>`, () => {
@@ -257,39 +279,48 @@ function reveal() {
     $('#res').onclick = () => track('result-share') || shareLink(location.href, `우리 판 결과 나왔어: ${W[0]} → ${W[n - 1]}`, $('#res'));
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
-    const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); made = null; $('#out').innerHTML = ''; $('#st').textContent = ''; };
+    const cap = () => tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기`;
+    const copyCap = () => { try { navigator.clipboard.writeText(cap()).catch(() => {}); } catch {} };
+    const sv = $('#sv'), dl = $('#dl'), st = $('#st');
+    /* 결과가 열리면 영상을 미리 만들어 둔다. 형식이나 반전을 바꾸면 하던 걸 버리고 다시 만든다. */
+    async function prepare() {
+      const my = ++gen; made = null;
+      if (vurl) { URL.revokeObjectURL(vurl); vurl = ''; }
+      sv.hidden = false; sv.disabled = true; sv.textContent = '영상 만드는 중…'; dl.hidden = true; dl.className = 'btn ghost'; dl.textContent = '파일로 저장'; st.textContent = '';
+      $('#caph').textContent = `보낼 때 캡션이 복사돼요: ${cap()}`;
+      if (document.visibilityState === 'hidden') await new Promise((r) => document.addEventListener('visibilitychange', function h() { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', h); r(); } }));
+      if (my !== gen) return;
+      track('video-prep-t' + tpl);
+      try {
+        const blob = await record(render, (q) => { if (my === gen) sv.textContent = `영상 만드는 중… ${Math.round(cl(q) * 100)}%`; }, () => my !== gen || !stage.isConnected);
+        if (my !== gen) return;
+        const ext2 = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        track('video-ok-t' + tpl + '-' + ext2);
+        made = new File([blob], `maldoenya-${Date.now()}.${ext2}`, { type: blob.type });
+        vurl = URL.createObjectURL(blob); dl.href = vurl; dl.download = made.name;
+        if (navigator.canShare && navigator.canShare({ files: [made] })) { sv.disabled = false; sv.textContent = '릴스·쇼츠로 보내기'; dl.hidden = false; }
+        else { track('video-noshare'); sv.hidden = true; dl.hidden = false; dl.className = 'btn coral'; dl.textContent = '영상 저장'; }
+        if (ext2 === 'webm') st.textContent = '이 브라우저는 webm으로 저장돼요. 인스타엔 크롬·사파리 최신판을 권해요.';
+      } catch (e) {
+        if (e.message === 'aborted' || my !== gen) return;
+        track('video-fail-' + (e.message === 'unsupported' ? 'unsupported' : 'error'));
+        if (e.message === 'unsupported') { sv.hidden = true; st.textContent = '이 브라우저는 영상을 못 만들어요. 크롬이나 사파리로 열어 주세요.'; }
+        else { sv.disabled = false; sv.textContent = '영상 다시 만들기'; st.textContent = '영상 만들기에 실패했어요.'; }
+      }
+    }
+    sv.onclick = async () => {
+      if (!made) { prepare(); return; }
+      track('video-share'); copyCap();
+      try { await navigator.share({ files: [made], text: cap() }); track('video-share-done'); } catch {}
+    };
+    dl.addEventListener('click', () => { track('video-save'); copyCap(); });
+    const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); prepare(); };
     app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = (now) => { render(sctx, still ? 6500 : (now - t0) % T); if (!still) loop = requestAnimationFrame(tick); };
     loop = requestAnimationFrame(tick);
-    $('#mk').onclick = async () => {
-      const b = $('#mk'); b.disabled = true; $('#out').innerHTML = ''; track('video-make-t' + tpl);
-      try {
-        const blob = await record(render, (p) => { $('#st').textContent = `만드는 중… ${Math.round(cl(p) * 100)}%`; });
-        const ext2 = blob.type.includes('mp4') ? 'mp4' : 'webm';
-        track('video-ok-t' + tpl + '-' + (blob.type.includes('mp4') ? 'mp4' : 'webm'));
-        made = new File([blob], `maldoenya-${Date.now()}.${ext2}`, { type: blob.type });
-        const url = URL.createObjectURL(blob);
-        const cap = tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기`;
-        $('#st').textContent = ext2 === 'mp4' ? '다 됐어요' : '다 됐어요 (이 브라우저는 webm으로 저장돼요. 인스타엔 크롬·사파리 최신판을 권해요)';
-        $('#out').innerHTML = `<video src="${url}" controls playsinline loop muted autoplay></video>
-          <button class="btn coral" id="sv" type="button">릴스·쇼츠로 보내기</button>
-          <a class="btn ghost" id="dl" href="${url}" download="${made.name}">파일로 저장</a>
-          <label for="cap" style="margin-top:10px">캡션</label><input type="text" id="cap" value="${esc(cap)}">
-          <button class="btn ghost" id="cc" type="button">캡션 복사</button>
-          <p class="hint">음악은 안 들어 있어요. 인스타에서 유행 음원을 얹으세요.</p>`;
-        const sv = $('#sv');
-        if (navigator.canShare && navigator.canShare({ files: [made] })) sv.onclick = async () => { track('video-share'); try { await navigator.share({ files: [made], text: $('#cap').value }); track('video-share-done'); } catch {} };
-        else { sv.hidden = true; track('video-noshare'); }
-        $('#dl').addEventListener('click', () => track('video-save'));
-        $('#cc').onclick = () => { track('caption-copy'); copy($('#cap').value, $('#cc')); };
-      } catch (e) {
-        track('video-fail-' + (e.message === 'unsupported' ? 'unsupported' : 'error'));
-        $('#st').textContent = e.message === 'unsupported' ? '이 브라우저는 영상 녹화를 못 해요. 크롬이나 사파리로 열어 주세요.' : '영상 만들기에 실패했어요. 다시 눌러 주세요.';
-      }
-      b.disabled = false; b.textContent = '다시 만들기';
-    };
+    prepare();
   });
 }
 
@@ -362,7 +393,7 @@ function scene(c, j, tpl) {
   return (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
 }
 
-async function record(render, prog) {
+async function record(render, prog, stale = () => false) {
   const cv = document.createElement('canvas'); cv.width = 720; cv.height = 1280;
   const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime || !cv.captureStream) throw new Error('unsupported');
@@ -373,8 +404,10 @@ async function record(render, prog) {
   const stopped = new Promise((r) => (rec.onstop = r));
   rec.start(200);
   const t0 = performance.now();
-  await new Promise((res) => { const step = () => { const t = performance.now() - t0; render(ctx, Math.min(t, T - 1)); prog(t / T); if (t < T + 700) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  let aborted = false;
+  await new Promise((res) => { const step = () => { if (stale()) { aborted = true; res(); return; } const t = performance.now() - t0; render(ctx, Math.min(t, T - 1)); prog(t / T); if (t < T + 700) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
   rec.stop(); await stopped; stream.getTracks().forEach((tr) => tr.stop());
+  if (aborted) throw new Error('aborted');
   if (!chunks.length) throw new Error('empty');
   return new Blob(chunks, { type: mime.split(';')[0] });
 }
