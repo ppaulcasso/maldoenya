@@ -265,8 +265,8 @@ async function shareLink(url, text, btn) {
   copy(url, btn);
 }
 async function copy(s, btn) {
-  try { await navigator.clipboard.writeText(s); if (btn) { const o = btn.textContent; btn.textContent = '복사했어요'; setTimeout(() => (btn.textContent = o), 1600); } }
-  catch { const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } }
+  try { await navigator.clipboard.writeText(s); if (btn) { const o = btn.textContent; btn.textContent = '복사했어요'; setTimeout(() => (btn.textContent = o), 1600); } return true; }
+  catch { const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } return false; }
 }
 
 /* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
@@ -277,17 +277,21 @@ function passed(code, auto) {
   <div class="dots" aria-hidden="true">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>
   <div class="mine"><div class="frame sm"><canvas class="th" data-i="${k - 1}" aria-label="방금 그린 그림"></canvas></div><p>다음 사람은 이 그림 하나만 보고 맞혀요.<span>제시어는 판이 끝날 때까지 비밀</span></p></div>
   <p class="lead">같이 하는 단톡방에 던지세요. 먼저 누른 사람이 이어 그리고, 결과도 그 방에서 다 같이 봐요.</p>
-  <button class="btn" id="sh" type="button">단톡방에 던지기</button>
-  <button class="btn ghost" id="cp" type="button">링크 복사</button>
+  ${navigator.share ? '<button class="btn" id="sh" type="button">단톡방에 던지기</button><button class="btn ghost" id="cp" type="button">링크 복사</button>' : '<button class="btn" id="cp" type="button">링크 복사</button>'}
+  <p class="status" id="ps" role="status"></p>
   <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">
   <p class="hint">한 명에게 보내도 돼요. 둘이 동시에 누르면 판이 두 갈래로 갈라지고 결과도 두 개 나와요.</p>
   ${k >= MIN_END ? '<button class="txt" id="end" type="button">여기서 끝내고 결과 보기</button>' : `<p class="hint">${MIN_END}명이 넘으면 중간에 끝낼 수 있어요.</p>`}
   <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
     paintThumbs();
-    $('#sh').onclick = () => track('pass-share') || shareLink(url, msg, $('#sh'));
-    $('#cp').onclick = () => { track('pass-copy'); copy(url, $('#cp')); };
+    const sh = $('#sh'), ps = $('#ps');
+    /* 공유 창이 없으면(카톡 안 브라우저 등) 복사한 뒤 할 일을 말해 준다. */
+    const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '복사했어요. 이 창을 닫고 단톡방에 붙여 넣으면 돼요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.') : '아래 주소를 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
+    const cpy = async () => told(await copy(url, $('#cp')));
+    if (sh) sh.onclick = () => track('pass-share') || shareLink(url, msg, sh);
+    $('#cp').onclick = () => { track('pass-copy'); cpy(); };
     /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
-    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, $('#sh')); else copy(url, $('#cp')); }
+    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, sh); else cpy(); }
     const end = $('#end');
     if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
   });
@@ -306,10 +310,10 @@ function reveal() {
   const tellBtn = (cls) => (mine ? `<button class="${cls}" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : '');
   show(`${top(`결과 · ${n}명`)}
   <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${n}명 거치니까</span><b>${esc(W[n - 1])}</b></p>
-  ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안의 브라우저에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? '<button class="btn" id="ext" type="button">다른 브라우저로 열기</button>' : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
   ${mine ? (n > 1 ? '' : tellBtn('btn')) : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
   ${n > 1 ? `<div id="vid">
     <canvas class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기"></canvas>
+    ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? `<button class="${PRI}" id="ext" type="button">사파리·크롬으로 열어서 저장</button>` : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
     <button class="${PRI}" id="sv" type="button" disabled>영상 만드는 중…</button>
     ${tellBtn('btn ghost')}
     <a class="txt" id="dl" href="#" hidden>파일로 저장</a>
@@ -352,7 +356,7 @@ function reveal() {
         made = new File([blob], `maldoenya-${Date.now()}.${ext2}`, { type: blob.type });
         vurl = URL.createObjectURL(blob); dl.href = vurl; dl.download = made.name;
         if (navigator.canShare && navigator.canShare({ files: [made] })) { sv.disabled = false; sv.textContent = '릴스·쇼츠로 보내기'; dl.hidden = false; }
-        else { track('video-noshare'); sv.hidden = true; dl.hidden = false; dl.className = PRI; dl.textContent = '영상 저장'; }
+        else { track('video-noshare'); sv.hidden = true; dl.hidden = false; dl.className = inApp === 'kakao' ? 'txt' : PRI; dl.textContent = '영상 저장'; }
         if (ext2 === 'webm') st.textContent = '이 브라우저는 webm으로 저장돼요. 인스타엔 크롬·사파리 최신판을 권해요.';
       } catch (e) {
         if (e.message === 'aborted' || my !== gen) return;
