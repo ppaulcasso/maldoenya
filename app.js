@@ -155,9 +155,11 @@ function fitWord(el) {
     el.style.whiteSpace = '';
   };
   run();
-  /* 한글 글꼴은 글자 묶음별로 늦게 받아진다. 받아지면 다시 맞춘다. */
-  const w = el.textContent;
-  if (document.fonts) document.fonts.load('40px "Black Han Sans"', w).then(() => { if (el.isConnected && el.textContent === w) run(); }).catch(() => {});
+  /* 글꼴(한글은 글자 묶음별로)이 늦게 와서 줄이 바뀌면 다시 맞춘다. */
+  if (!el._fit) {
+    el._fit = new ResizeObserver(() => { if (!el.isConnected) { el._fit.disconnect(); return; } const fs = parseFloat(getComputedStyle(el).fontSize); if (el.getBoundingClientRect().height > fs * 1.6) run(); });
+    el._fit.observe(el);
+  }
 }
 
 function home() {
