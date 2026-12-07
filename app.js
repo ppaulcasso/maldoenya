@@ -95,10 +95,11 @@ function paint(ctx, strokes, x, y, size, upto = Infinity) {
 }
 function paintThumbs() {
   app.querySelectorAll('canvas.th').forEach((cv) => {
-    const st = chain.t[+cv.dataset.i].strokes, d = window.devicePixelRatio || 1, w = cv.getBoundingClientRect().width || 300;
-    cv.width = cv.height = Math.round(w * d);
-    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-    paint(ctx, st, cv.width * 0.06, cv.width * 0.06, cv.width * 0.88);
+    const st = chain.t[+cv.dataset.i].strokes, d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), w = r.width || 300, h = r.height || w;
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    const ctx = cv.getContext('2d'), s = Math.min(cv.width, cv.height) * (cv.width > cv.height ? 0.84 : 0.88);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    paint(ctx, st, (cv.width - s) / 2, (cv.height - s) / 2 - (cv.width > cv.height ? s * 0.02 : 0), s);
   });
 }
 function pad(cv, onFirst) {
@@ -228,7 +229,7 @@ function draw(word, done, pickable) {
     };
     fitWord($('#wd'));
     const begin = () => {
-      lock(); const t0 = performance.now();
+      lock(); const t0 = performance.now(); $('.timer').classList.add('run');
       iv = setInterval(() => {
         const left = SEC - (performance.now() - t0) / 1000;
         if (!$('#tb')) { clearInterval(iv); return; }
@@ -299,10 +300,9 @@ function reveal() {
   let j = n > 1 ? 1 : 0, tpl = 1, made = null, gen = 0, vurl = '';
   const mine = ss.get('ended') === location.hash.slice(3), resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${n}명) 눌러서 봐`;
   const PRI = mine ? 'btn' : 'btn ghost';
-  const steps = chain.t.map((x, i) => `<div class="step"><div class="frame sm"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas></div>
-    <p class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</p>
-    <p class="said">${i === 0 ? `<small>제시어</small>${esc(W[0])}` : `<small>앞 그림을 보고</small>“${esc(x.g)}”`}</p>
-    ${i === 0 ? '' : `<button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button>`}</div>`).join('');
+  /* 그린 순서는 웹툰처럼 세로로: 칸 → 여백(다음 사람이 읽은 말) → 칸. 영상에 쓰는 반전 칸에 "여기서 꺾임". */
+  const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button></div>`}
+    <figure class="panel"><div class="frame"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure>`).join('');
   const tellBtn = (cls) => (mine ? `<button class="${cls}" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : '');
   show(`${top(`결과 · ${n}명`)}
   <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${n}명 거치니까</span><b>${esc(W[n - 1])}</b></p>
@@ -321,7 +321,7 @@ function reveal() {
       <p class="hint" id="caph"></p>
       <p class="storyrow"><span>스토리에 올리면 링크 스티커에 이 주소를 붙이세요</span><button class="mini" id="lk" type="button">주소 복사</button></p>
     </details></div>` : ''}
-  <section class="album start"><h2>그린 순서<span>${n}명</span></h2><div class="grid">${steps}</div></section>
+  <section class="album start"><h2>그린 순서<span>${n}명</span></h2><div class="toon"><p class="gut first"><span><small>제시어</small><b>${esc(W[0])}</b></span></p>${steps}<p class="gut end"><b>${n}명 거치니까 이렇게 됨</b></p></div></section>
   ${mine ? `<a class="btn ghost" href="${esc(HOME)}" style="margin-top:32px">새 판 시작</a>` : '<button class="txt" id="res" type="button">결과 링크 보내기</button>'}
   <p class="foot">판은 링크 안에만 저장돼요</p>`, () => {
     paintThumbs();
@@ -369,7 +369,7 @@ function reveal() {
     dl.addEventListener('click', () => { track('video-save'); copyCap(); });
     $('#lk').onclick = () => { track('story-link-copy'); copy(HOME, $('#lk')); };
     const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); prepare(); };
-    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); app.querySelectorAll('.twist').forEach((x) => (x.hidden = +x.dataset.p !== j)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = (now) => { render(sctx, still ? 6500 : (now - t0) % T); if (!still) loop = requestAnimationFrame(tick); };
