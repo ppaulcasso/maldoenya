@@ -290,7 +290,7 @@ function scene(c, j, tpl) {
     X.globalAlpha = al; X.fillStyle = '#151515'; X.beginPath(); X.roundRect ? X.roundRect(35, 320, 200, 54, 27) : X.rect(35, 320, 200, 54); X.fill(); X.globalAlpha = 1;
     hand('링크 받으면 너 차례', 135, 354, 22, '#ffd93b', al); hand('말되냐 · 프로필 링크', 135, 420, 20, '#151515', al);
   };
-  const side = (i1, i2, l1, l2, y = 150) => { dr(i1, 1, 14, y, 116); dr(i2, 1, 140, y, 116); hand('→', 135, y + 64, 30); hand(l1, 72, y - 10, 19, '#5e5a4c', 1); hand(l2, 198, y - 10, 19, '#5e5a4c', 1); };
+  const side = (i1, i2, l1, l2, y = 150) => { dr(i1, 1, 14, y, 116); dr(i2, 1, 140, y, 116); hand('→', 135, y + 64, 30); txt(l1, 72, y - 10, 19, HAND, '#5e5a4c', 1, 116); txt(l2, 198, y - 10, 19, HAND, '#5e5a4c', 1, 116); };
   const fill = [
     (t) => {
       if (t < 800) { const al = p(t, 0, 250); hand(a === 0 ? '제시어' : `${jo(N[a], '이', '가')} 읽은 말`, 135, 190, 24, '#5e5a4c', al); big(Wd[a], 135, 250, 50, '#151515', al); }
@@ -337,7 +337,7 @@ async function record(render, prog) {
   const stopped = new Promise((r) => (rec.onstop = r));
   rec.start(200);
   const t0 = performance.now();
-  await new Promise((res) => { const step = () => { const t = performance.now() - t0; render(ctx, Math.min(t, T - 1)); prog(t / T); if (t < T + 200) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  await new Promise((res) => { const step = () => { const t = performance.now() - t0; render(ctx, Math.min(t, T - 1)); prog(t / T); if (t < T + 700) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
   rec.stop(); await stopped; stream.getTracks().forEach((tr) => tr.stop());
   if (!chunks.length) throw new Error('empty');
   return new Blob(chunks, { type: mime.split(';')[0] });
