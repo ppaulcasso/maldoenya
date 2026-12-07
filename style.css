@@ -191,3 +191,5 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .ends .pick{min-height:44px;padding:0 16px}
 @media (prefers-reduced-motion:reduce){.lol{animation:fade 1.6s ease-out forwards}}
 .btn .bs{margin-left:8px;opacity:.55;font-variant-numeric:tabular-nums}.btn .bs::after{content:"초"}
+.refth{width:64px;flex:none}
+@media (max-height:760px){.hero .frame{aspect-ratio:16/9}.hero figcaption span{margin-bottom:10px}}
