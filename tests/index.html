@@ -179,7 +179,7 @@ test('영상 장면 3종이 오류 없이 그려짐', async () => {
   for (const tpl of [0, 1, 2]) { const r = m.scene(m.chain, 1, tpl); for (let t = 0; t < m.T; t += 125) r(ctx, t); }
   const r2 = m.scene(m.chain, 1, 2); let tag = 0;
   for (let t = 300; t < 3900; t += 100) { r2(ctx, t); const d = ctx.getImageData(30, 136, 70, 18).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60) c++; if (c > 760) tag++; }
-  assert(tag > 3, '빨리감기의 "여기서 꺾임" 표시가 안 보임');
+  assert(tag > 3, '웹툰 스크롤의 "여기서 꺾임" 표시가 안 보임');
   return `3종 × 64프레임, 꺾임 표시 ${tag}프레임`;
 });
 
@@ -261,7 +261,7 @@ test('결과가 열리면 영상이 저절로 준비됨', async () => {
   return `${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 ${ready} 준비`;
 }, true);
 
-for (const tpl of [0, 1, 2]) test(`영상 녹화: ${['반전 한 컷', '원래 뭐였게?', '빨리감기'][tpl]}`, async () => {
+for (const tpl of [0, 1, 2]) test(`영상 녹화: ${['반전 한 컷', '원래 뭐였게?', '웹툰 스크롤'][tpl]}`, async () => {
   if (!window.MediaRecorder) return 'SKIP 이 브라우저에 녹화 기능 없음';
   await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
   const m = W().__mdy, blob = await m.record(m.scene(m.chain, 1, tpl), () => {});

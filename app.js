@@ -293,7 +293,7 @@ function passed(code, auto) {
 }
 
 /* ---------- 결과 ---------- */
-const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['빨리감기', '전부 넘기다 꺾인 곳에서 멈춤']];
+const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['웹툰 스크롤', '위에서 아래로 내려 읽다가 꺾인 칸에서 멈춤']];
 function reveal() {
   const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)];
   let j = n > 1 ? 1 : 0, tpl = 1, made = null, gen = 0, vurl = '';
@@ -458,21 +458,34 @@ function scene(c, j, tpl) {
       else if (t < 6800) { head(`${n}명이 이어 그림`); cap(`${Wd[a]} → ${Wd[b]}`, 22); pair(t, a, b, Wd[a], Wd[b], 5800); sub(`${jo(N[b], '은', '는')} 이걸 ‘${Wd[b]}’로 읽음`); }
       else endCard(t, a, b, Wd[a], Wd[b]);
     },
-    /* 빨리감기: 전부 넘기다 꺾인 곳에서 멈춤, 처음과 끝을 나란히 */
+    /* 웹툰 스크롤: 칸을 세로로 이어 붙이고 위에서 아래로 내려 읽는다. 꺾인 칸에서 멈춰 "여기서 꺾임", 마지막 칸에서 멈춘 뒤 끝 장면.
+       스크롤은 안전 구역 창(y 88~312) 안에서만 움직인다. 칸 사이 여백엔 다음 사람이 읽은 말. */
     (t) => {
-      const hold = 1400, rest = Math.max(280, (3900 - hold) / Math.max(1, n - 1)), dur = S.map((_, i) => (i === b ? hold : rest)), total = dur.reduce((x, y) => x + y, 0), sc = Math.min(1, 3900 / total), end = 3900;
-      if (t < end) {
-        let acc = 0, i = 0; while (i < n - 1 && t >= acc + dur[i] * sc) { acc += dur[i] * sc; i++; }
-        head(`${i + 1} / ${n} · ${N[i]}`); cap(`${Wd[0]}, ${n}명 거치면?`, 24);
-        frame(t, { i, pr: i === 0 ? 1 : p(t, acc, acc + 220), label: `“${Wd[i]}”`, tag: i === b && t > acc + 300 ? '여기서 꺾임' : null, punch: i === b ? acc + 300 : null });
+      if (t >= 6600) { endCard(t, 0, n - 1, Wd[0], Wd[n - 1]); return; }
+      const H = IMG.h, G = 76, top0 = 34, at = (i) => top0 + i * (H + G), Y0 = 92;
+      const sB = at(b) - top0, sE = Math.max(sB, at(n - 1) - 4), io = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const sc = t < 500 ? 0 : t < 2000 ? sB * io(p(t, 500, 2000)) : t < 3400 ? sB : t < 5400 ? sB + (sE - sB) * io(p(t, 3400, 5400)) : sE;
+      const y = (v) => Y0 + v - sc;
+      let cur = 0; for (let i = 0; i < n; i++) if (Math.abs(y(at(i)) + H / 2 - 210) < Math.abs(y(at(cur)) + H / 2 - 210)) cur = i;
+      head(`${cur + 1} / ${n} · ${N[cur]}`);
+      X.save(); X.beginPath(); X.rect(0, 88, 270, SAFE[1] - 88); X.clip();
+      txt(`${Wd[0]}, ${n}명 거치면?`, 20, y(22), 24, HEAVY, INK, 230, 'left', 14);
+      for (let i = 0; i < n; i++) {
+        const py = y(at(i)); if (py > SAFE[1] || py + H + G < 88) continue;
+        const twist = i === b && t >= 2150;
+        frame(t, { box: { x: 20, y: py, w: 230, h: H }, i, label: `${String(i + 1).padStart(2, '0')} ${N[i]}`, tag: twist ? '여기서 꺾임' : null, punch: i === b ? 2150 : null });
+        if (i < n - 1) { txt('다음 사람 눈엔', 20, py + H + 28, 11, MED, MUTE, 230, 'left', 9); txt(`“${Wd[i + 1]}”`, 20, py + H + 54, 20, HEAVY, INK, 230, 'left', 12); }
+        else txt(`${n}명 거치니까 이렇게 됨`, 20, py + H + 26, 15, HEAVY, INK, 230, 'left', 11);
       }
-      else if (t < 6600) { head(`${n}명 거침`); cap(`${n}명 거치니까`); pair(t, 0, n - 1, Wd[0], Wd[n - 1], end); sub(`${Wd[0]} → ${Wd[n - 1]}`); }
-      else endCard(t, 0, n - 1, Wd[0], Wd[n - 1]);
+      /* 창 위아래 가장자리는 흰색으로 흐리게: 칸이 잘리지 않고 스크롤되어 들어오고 나가는 느낌 */
+      if (sc > 0) { const g = X.createLinearGradient(0, 88, 0, 102); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); X.fillStyle = g; X.fillRect(0, 88, 270, 14); }
+      { const g = X.createLinearGradient(0, SAFE[1] - 14, 0, SAFE[1]); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, '#fff'); X.fillStyle = g; X.fillRect(0, SAFE[1] - 14, 270, 14); }
+      X.restore();
     },
   ];
   const render = (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); ctx.globalAlpha = 1; bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
   /* 캔버스 글자는 한글 글꼴 조각을 스스로 받지 않는다. 쓸 글자를 미리 받아 둔다. */
-  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 이게 원래 뭐였게? 정답: 이걸 그리면? 다음 사람 눈엔? 다음 차례 · 읽은 말 그림 제시어 명이 이어 그림 거치면? 거치니까 거침 여기서 꺾임 앞 그림만 보고 20초 안에 이어 그리기 은는이가 이걸 로 읽음 0123456789/,→“”‘’'].join(' ');
+  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 이게 원래 뭐였게? 정답: 이걸 그리면? 다음 사람 눈엔? 다음 차례 · 읽은 말 그림 제시어 명이 이어 그림 거치면? 거치니까 이렇게 됨 거침 여기서 꺾임 앞 그림만 보고 20초 안에 이어 그리기 은는이가 이걸 로 읽음 0123456789/,→“”‘’'].join(' ');
   render.fonts = document.fonts ? Promise.all([HEAVY, BOLD, MED].map((f) => document.fonts.load(f(20), all))).catch(() => {}) : Promise.resolve();
   return render;
 }
