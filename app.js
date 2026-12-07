@@ -5,7 +5,13 @@
 const GOATCOUNTER = '';
 const Q = new URLSearchParams(location.search), TEST = Q.has('test');
 const MAX = 8, SEC = (TEST && +Q.get('sec')) || 20, MIN_END = 3, T = 8000, SZ = 255;
-const WORDS = ['개미핥기','눈사람','손난로','붕어빵','고무장갑','물고기','귀마개','발등에 불','손이 크다','눈이 높다','귀가 얇다','입이 짧다','간이 크다','발이 넓다','배가 아프다','머리를 굴리다','국수 먹다','눈치','군고구마','호떡','털모자','핫팩','고드름','입김','썰매','가채점','정시 원서','재수학원','수능 끝난 날','방학 첫날','종강','코딱지','배꼽','눈썹','우산꽂이','바다코끼리','오리발','닭살','김밥말이','손수건'];
+/* 반전이 나오는 제시어: 글자 그대로 그리면 다른 그림이 되는 말(관용구, 쪼개 읽히는 낱말, 줄임말). 이쪽이 먼저 나온다. */
+const TWIST = ['개미핥기','바다코끼리','우산꽂이','닭살','붕어빵','오리발','문어발','거북목','불닭','등골 브레이커','고구마','사이다','철벽','멘붕','손절','꿀팁','눈치싸움','수능 찍기','김칫국 마시다','옆구리 시리다','귀 빠진 날',
+  '발등에 불','손이 크다','눈이 높다','귀가 얇다','입이 짧다','간이 크다','발이 넓다','배가 아프다','머리를 굴리다','국수 먹다','손을 씻다','바가지 쓰다','비행기 태우다','파리 날리다','코가 납작','얼굴이 두껍다','입이 무겁다','눈에 콩깍지','귀에 못 박히다','손에 땀을 쥐다','배꼽 빠지다','이를 갈다','발목 잡다','깨가 쏟아지다','바람 맞다','뒷북 치다','콧대가 높다','엉덩이가 무겁다','목 빠지게 기다리다','간 떨어질 뻔','입만 살다','뒤통수 치다','골 때리다','어깨가 무겁다','눈에 밟히다','두 손 두 발 다 들다','무릎을 치다','허리띠 졸라매다','찬물 끼얹다','국물도 없다','손발이 맞다','입에 거미줄','고래고래',
+  '그림의 떡','우물 안 개구리','식은 죽 먹기','도토리 키 재기','소 귀에 경 읽기','새우 등 터지다','발 없는 말','엎질러진 물','하늘의 별 따기','배가 산으로 간다','쥐구멍'];
+/* 계절 단어는 가끔만 나온다. 그대로 그리면 그대로 맞혀서 반전이 잘 안 나온다. */
+const SEASON = ['눈사람','군고구마','호떡','고드름','썰매','털모자','롱패딩','가채점','방학 첫날'];
+const WORDS = [...TWIST, ...SEASON];
 const HAND = (s) => `700 ${s}px Gaegu, cursive`;
 const BIG = (s) => `${s}px "Black Han Sans", sans-serif`;
 
@@ -133,18 +139,37 @@ function bindName() {
     el.addEventListener('input', () => { const v = el.value.trim(); if (v) { store.set('name', v); store.set('autoName', ''); } });
   };
 }
-const rndWord = () => WORDS[Math.floor(Math.random() * WORDS.length)];
+let recent = [];
+function rndWord() {
+  const from = Math.random() < 0.85 ? TWIST : SEASON; let w, g = 0;
+  do w = from[Math.floor(Math.random() * from.length)]; while (recent.includes(w) && ++g < 30);
+  recent = [w, ...recent].slice(0, 15); return w;
+}
+/* 긴 제시어는 한 줄에 들어가게 글자를 줄인다(최소 18px). */
+function fitWord(el) {
+  if (!el) return;
+  const run = () => {
+    el.style.fontSize = ''; el.style.whiteSpace = 'nowrap';
+    let s = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && s > 18) { s -= 1; el.style.fontSize = s + 'px'; }
+    el.style.whiteSpace = '';
+  };
+  run();
+  /* 한글 글꼴은 글자 묶음별로 늦게 받아진다. 받아지면 다시 맞춘다. */
+  const w = el.textContent;
+  if (document.fonts) document.fonts.load('40px "Black Han Sans"', w).then(() => { if (el.isConnected && el.textContent === w) run(); }).catch(() => {});
+}
 
 function home() {
   show(`<h1>말되냐</h1>
-  <p class="lead">앞사람 그림만 보고 뭔지 맞혀서, 20초 안에 그려서, 링크로 넘기기. 판이 끝나면 제일 말 되는 반전 한 컷이 8초 영상이 돼요.</p>
+  <p class="lead">단톡방에 그림을 던지면, 먼저 누른 친구가 앞 그림 하나만 보고 이어 그려요. 판이 끝나면 제일 말 되는 반전이 8초 영상이 돼요.</p>
   <button class="btn" id="go" type="button">새 판 시작</button>
   ${nameChip(myName())}
-  <ul class="facts"><li>로그인 없음</li><li>최대 ${MAX}명</li><li>카톡으로 넘기기</li></ul>
+  <ul class="facts"><li>로그인 없음</li><li>최대 ${MAX}명</li><li>단톡방에서 돌리기</li></ul>
   <ol class="how">
-    <li><b>1</b><span>제시어가 나오면 그리기 시작. 첫 획부터 20초예요.</span></li>
-    <li><b>2</b><span>다 그리면 바로 카톡 보내기 창이 떠요. 친구는 앞 그림 하나만 보고 "이건 ___" 적고 이어 그려요.</span></li>
-    <li><b>3</b><span>끝나면 전체 공개. 세로 영상이 저절로 만들어져서 버튼 하나로 릴스·쇼츠에 올려요.</span></li>
+    <li><b>1</b><span>제시어가 나오면 그리기. 뜻 말고 글자 그대로 그려도 돼요. 첫 획부터 20초.</span></li>
+    <li><b>2</b><span>다 그리면 보내기 창이 떠요. 같이 할 단톡방에 던지면 먼저 누른 사람이 이어 그리고, 다시 그 방에 던져요.</span></li>
+    <li><b>3</b><span>끝나면 결과도 그 방에 올라와요. 세로 영상이 저절로 만들어져서 버튼 하나로 릴스·쇼츠에 올려요.</span></li>
   </ol>`, () => { bindName(); $('#go').onclick = start; });
 }
 
@@ -166,7 +191,8 @@ function received(code) {
     <p class="hint">정답 맞히기가 아니에요. 보이는 대로, 말 되게.</p>
     ${nameChip(myName(chain.t.map((x) => x.n)))}
   </div>
-  <button class="btn coral" id="go" type="button">이걸 그리기</button>`, () => {
+  <button class="btn coral" id="go" type="button">이걸 그리기</button>
+  <p class="hint">다 그리면 이 링크를 받은 방에 다시 던지면 돼요.</p>`, () => {
     paintThumbs(); bindName();
     const go = () => {
       const g = $('#gs').value.trim(); if (!g) { $('#gs').focus(); $('#gs').placeholder = '뭐로 보이는지 한 줄 적어 주세요'; return; }
@@ -179,9 +205,9 @@ function received(code) {
 }
 
 function draw(word, done, pickable) {
-  show(`<p class="lab" id="lab">그릴 것 · 첫 획부터 ${SEC}초</p>
+  show(`<p class="lab" id="lab">그릴 것 · 글자 그대로 그려도 돼요</p>
   <div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${pickable ? '<div class="picks" id="picks"><button class="mini" id="re" type="button">다른 단어</button><button class="mini" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
-  <div class="timer"><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${SEC}</span></div>
+  <div class="timer"><small class="tw" id="tw">첫 획부터</small><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${SEC}</span></div>
   <canvas class="pad" id="pad" aria-label="그림판"></canvas>
   <div class="tools"><button class="tool" id="thin" type="button" aria-pressed="true">얇게</button><button class="tool" id="thick" type="button" aria-pressed="false">굵게</button><button class="tool" id="undo" type="button">되돌리기</button><button class="tool" id="clr" type="button">지우기</button></div>
   <button class="btn coral" id="fin" type="button">다 그렸어</button>`, () => {
@@ -189,8 +215,9 @@ function draw(word, done, pickable) {
     const lock = () => {
       const cw = $('#cw'); if (cw) { word = cw.value.trim() || word; cw.outerHTML = `<div class="word" id="wd">${esc(word)}</div>`; }
       const pk = $('#picks'); if (pk) pk.remove();
-      $('#lab').textContent = '그릴 것';
+      const tw = $('#tw'); if (tw) tw.remove();
     };
+    fitWord($('#wd'));
     const begin = () => {
       lock(); const t0 = performance.now();
       iv = setInterval(() => {
@@ -205,7 +232,7 @@ function draw(word, done, pickable) {
     $('#thin').onclick = () => setW(0); $('#thick').onclick = () => setW(1);
     $('#undo').onclick = () => P.undo(); $('#clr').onclick = () => P.clear();
     if (pickable) {
-      $('#re').onclick = () => { word = rndWord(); const cw = $('#cw'); if (cw) { cw.outerHTML = '<div class="word" id="wd"></div>'; $('#own').hidden = false; } $('#wd').textContent = word; };
+      $('#re').onclick = () => { word = rndWord(); const cw = $('#cw'); if (cw) { cw.outerHTML = '<div class="word" id="wd"></div>'; $('#own').hidden = false; } $('#wd').textContent = word; fitWord($('#wd')); };
       $('#own').onclick = () => { $('#wd').outerHTML = '<input type="text" id="cw" class="word wordin" maxlength="16" placeholder="제시어 쓰기" aria-label="내가 정한 제시어">'; $('#own').hidden = true; $('#cw').focus(); };
     }
     function finish(byHand) { if (over) return; over = true; clearInterval(iv); lock(); P.stop(); $('#fin').disabled = true; $('#fin').textContent = '넘기는 중…'; done(P.strokes.map((s) => ({ w: s.w, pts: s.pts.slice() })), word, byHand); }
@@ -232,21 +259,23 @@ async function copy(s, btn) {
   catch { const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } }
 }
 
+/* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
 function passed(code, auto) {
   const k = chain.t.length, url = linkOf(code);
+  const msg = `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누르는 사람이 이어 그리기! 앞 그림만 보고 20초`;
   show(`<p class="turn">${k}/${MAX} 완료</p><h1 style="font-size:52px">넘길 차례</h1>
   <div class="dots">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>
-  <p class="lead">다음 사람에게 링크를 보내요. 그 사람은 내 그림 하나만 보고 이어 그려요.</p>
-  <button class="btn coral" id="sh" type="button">다음 사람에게 넘기기</button>
+  <p class="lead">같이 하는 단톡방에 던지세요. 먼저 누른 사람이 이어 그리고, 결과도 그 방에서 다 같이 봐요.</p>
+  <button class="btn coral" id="sh" type="button">단톡방에 던지기</button>
   <button class="btn ghost" id="cp" type="button">링크 복사</button>
   <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">
-  <p class="hint">단톡방에 던져도 돼요. 먼저 연 사람이 이어 가고, 여러 명이 열면 판이 갈라져요. 각자 따로 이어져서 그것도 재밌어요.</p>
+  <p class="hint">한 명에게 보내도 돼요. 둘이 동시에 누르면 판이 두 갈래로 갈라지는데, 결과가 두 개 나와서 그것도 재밌어요.</p>
   ${k >= MIN_END ? '<button class="btn ghost" id="end" type="button">여기서 끝내고 결과 보기</button>' : `<p class="hint">${MIN_END}명이 넘으면 중간에 끝낼 수 있어요.</p>`}
   <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
-    $('#sh').onclick = () => track('pass-share') || shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh'));
+    $('#sh').onclick = () => track('pass-share') || shareLink(url, msg, $('#sh'));
     $('#cp').onclick = () => { track('pass-copy'); copy(url, $('#cp')); };
     /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
-    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, `그림이 너한테 넘어왔어 (${k + 1}/${MAX}번째). 앞 그림만 보고 뭔지 맞혀서 20초 안에 그려 줘`, $('#sh')); else copy(url, $('#cp')); }
+    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, $('#sh')); else copy(url, $('#cp')); }
     const end = $('#end');
     if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
   });
@@ -256,21 +285,21 @@ function passed(code, auto) {
 const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['빨리감기', '전부 넘기다 꺾인 곳에서 멈춤']];
 function reveal() {
   const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)];
-  let j = n > 1 ? 1 : 0, tpl = 0, made = null, gen = 0, vurl = '';
-  const mine = ss.get('ended') === location.hash.slice(3), resText = `우리 판 결과 나왔어 ㅋㅋ ${W[0]} → ${W[n - 1]} (${n}명). 눌러서 봐`;
+  let j = n > 1 ? 1 : 0, tpl = 1, made = null, gen = 0, vurl = '';
+  const mine = ss.get('ended') === location.hash.slice(3), resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${n}명) 눌러서 봐`;
   const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="read"><p><small>${esc(x.n)}의 눈엔</small>“${esc(x.g)}”</p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button></div>`}
     <div class="step"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><p class="who">${esc(jo(x.n, '이', '가'))} 그린 거 · 그릴 말: ${esc(W[i])}</p></div>`).join('');
   show(`<p class="turn">결과 · ${n}명</p>
   <p class="title">${esc(jo(W[0], '이', '가'))} ${n}명 거치니까 <b>${esc(W[n - 1])}</b></p>
-  ${mine ? `<button class="btn tell" id="tell" type="button">같이 한 친구들한테 결과 보내기</button>` : ''}
+  ${mine ? `<button class="btn tell" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : ''}
   ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안의 브라우저에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? '<button class="btn" id="ext" type="button">다른 브라우저로 열기</button>' : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
   ${n > 1 ? `<div class="sheet" id="vid">
     <canvas class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기"></canvas>
     <button class="btn coral" id="sv" type="button" disabled>영상 만드는 중…</button>
     <a class="btn ghost" id="dl" href="#" hidden>파일로 저장</a>
     <p class="status" id="st" role="status"></p>
-    <div class="chips" role="group" aria-label="영상 형식">${TPL.map((t, i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === 0}">${t[0]}</button>`).join('')}</div>
-    <p class="hint" id="tdesc">${TPL[0][1]}. 아래 그림에서 "이 반전으로"를 누르면 꺾인 곳이 바뀌어요.</p>
+    <div class="chips" role="group" aria-label="영상 형식">${[1, 0, 2].map((i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === tpl}">${TPL[i][0]}</button>`).join('')}</div>
+    <p class="hint" id="tdesc">${TPL[tpl][1]}. 아래 그림에서 "이 반전으로"를 누르면 꺾인 곳이 바뀌어요.</p>
     <p class="hint" id="caph"></p>
     <p class="storyrow"><span>스토리에 올리면 링크 스티커에 이 주소를 붙이세요</span><button class="mini" id="lk" type="button">주소 복사</button></p></div>` : ''}
   ${mine ? '' : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
@@ -282,11 +311,11 @@ function reveal() {
     if (inApp) track('inapp-' + inApp);
     const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
     $('#res').onclick = () => track('result-share') || shareLink(location.href, resText, $('#res'));
-    const tell = $('#tell'); if (tell) tell.onclick = async () => { track('result-tell'); await shareLink(location.href, resText, tell); tell.textContent = '다른 방에도 보내기'; };
+    const tell = $('#tell'); if (tell) tell.onclick = async () => { track('result-tell'); await shareLink(location.href, resText, tell); tell.textContent = '다른 방에도 올리기'; };
     const nw = $('#new'); if (nw) nw.addEventListener('click', () => track('new-from-result'));
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
-    const cap = () => tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기 ${SHORT}` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기 ${SHORT}`;
+    const cap = () => (tpl === 1 ? '이게 원래 뭐였게? 댓글로 맞혀 봐 ㅋㅋ' : tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐`) + ` #말되냐 #이어그리기 ${SHORT}`;
     const copyCap = () => { try { navigator.clipboard.writeText(cap()).catch(() => {}); } catch {} };
     const sv = $('#sv'), dl = $('#dl'), st = $('#st');
     /* 결과가 열리면 영상을 미리 만들어 둔다. 형식이나 반전을 바꾸면 하던 걸 버리고 다시 만든다. */
@@ -332,19 +361,26 @@ function reveal() {
   });
 }
 
-/* ---------- 8초 영상 장면 (270×480 좌표로 그리고 화면 크기에 맞춰 늘림) ---------- */
+/* ---------- 8초 영상 장면 (270×480 좌표로 그리고 화면 크기에 맞춰 늘림) ----------
+   릴스·쇼츠 화면은 위쪽 약 14%와 아래쪽 약 35%를 앱 버튼과 캡션이 가린다(2차 자료 기준).
+   그래서 글자는 y 67~312 안에만 두고, 첫 프레임부터 그림이나 글자가 보이게 한다. */
+const SAFE = [67, 312];
 function scene(c, j, tpl) {
   const S = c.t.map((x) => x.strokes), N = c.t.map((x) => x.n), Wd = [c.p, ...c.t.slice(1).map((x) => x.g)], P = S.map(npts), n = S.length;
-  const a = j - 1, b = j, BOX = [20, 108, 230];
+  const a = j - 1, b = j, BOX = [40, 102, 190];
   const p = (t, s, e) => cl((t - s) / (e - s));
   let X;
-  const txt = (s, x, y, size, font, color = '#151515', al = 1, maxW = 240) => {
+  const txt = (s, x, y, size, font, color = '#151515', al = 1, maxW = 230, align = 'center') => {
     let z = size; X.font = font(z); while (z > 12 && X.measureText(s).width > maxW) { z -= 1; X.font = font(z); }
-    X.globalAlpha = al; X.fillStyle = color; X.textAlign = 'center'; X.textBaseline = 'alphabetic'; X.fillText(s, x, y); X.globalAlpha = 1;
+    X.globalAlpha = al; X.fillStyle = color; X.textAlign = align; X.textBaseline = 'alphabetic'; X.fillText(s, x, y); X.globalAlpha = 1;
   };
-  const hand = (s, x, y, z = 22, col, al) => txt(s, x, y, z, HAND, col, al);
-  const big = (s, x, y, z = 40, col, al) => txt(s, x, y, z, BIG, col, al);
-  const dr = (i, pr, x, y, s) => paint(X, S[i], x, y, s, P[i] * pr + 0.0001);
+  const hand = (s, x, y, z = 22, col, al, maxW) => txt(s, x, y, z, HAND, col, al, maxW);
+  const big = (s, x, y, z = 40, col, al, maxW) => txt(s, x, y, z, BIG, col, al, maxW);
+  const dr = (i, pr, x, y, s, al = 1) => { X.globalAlpha = al; paint(X, S[i], x, y, s, P[i] * pr + 0.0001); X.globalAlpha = 1; };
+  const top = (s, z = 22, col = '#5e5a4c', al = 1) => hand(s, 135, 90, z, col, al);
+  const under = (s, z = 22, col = '#151515', al = 1) => hand(s, 135, SAFE[1] - 2, z, col, al, 210);
+  /* 그림 왼쪽 아래엔 늘 "말되냐", 오른쪽 아래엔 그린 사람. 화가 서명처럼. */
+  const sig = (name, al = 1) => { txt('말되냐', 42, 288, 15, HAND, '#a8a392', al, 80, 'left'); if (name) txt(name, 228, 288, 15, HAND, '#7d7868', al, 100, 'right'); };
   const bg = (t) => {
     X.fillStyle = '#fffefa'; X.fillRect(0, 0, 270, 480);
     X.strokeStyle = '#c9c6ba'; X.lineWidth = 2; for (let x = 22; x < 270; x += 22) { X.beginPath(); X.arc(x, 20, 4.5, 0, 7); X.stroke(); }
@@ -352,7 +388,7 @@ function scene(c, j, tpl) {
   };
   const stamp = (t0, t) => {
     const al = p(t, t0, t0 + 250), sc = 1.6 - 0.6 * al;
-    X.save(); X.globalAlpha = al; X.translate(200, 300); X.rotate(-0.25); X.scale(sc, sc);
+    X.save(); X.globalAlpha = al; X.translate(196, 236); X.rotate(-0.25); X.scale(sc, sc);
     X.fillStyle = '#fffefa'; X.strokeStyle = '#ff5a36'; X.lineWidth = 4; X.beginPath(); X.arc(0, 0, 40, 0, 7); X.fill(); X.stroke();
     X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 33, 0, 7); X.stroke();
     X.fillStyle = '#ff5a36'; X.textAlign = 'center'; X.font = BIG(20); X.fillText('말 됨', 0, 0); X.font = HAND(16); X.fillText('인정', 0, 20);
@@ -361,44 +397,52 @@ function scene(c, j, tpl) {
   const endCard = (t0, t, w1, w2) => {
     const al = p(t, t0, t0 + 300);
     X.globalAlpha = al; X.fillStyle = '#ffd93b'; X.fillRect(0, 44, 270, 436); X.globalAlpha = 1;
-    big(w1, 135, 170, 34, '#151515', al); hand('↓', 135, 212, 30, '#151515', al); big(w2, 135, 262, 34, '#ff5a36', al);
-    X.globalAlpha = al; X.fillStyle = '#151515'; X.beginPath(); X.roundRect ? X.roundRect(35, 320, 200, 54, 27) : X.rect(35, 320, 200, 54); X.fill(); X.globalAlpha = 1;
-    hand('친구랑 이어그려 봐', 135, 354, 22, '#ffd93b', al); big('말되냐', 135, 424, 26, '#151515', al); txt(SHORT, 135, 450, 15, HAND, '#151515', al, 230);
+    big(w1, 135, 124, 30, '#151515', al); hand('↓', 135, 158, 26, '#151515', al); big(w2, 135, 200, 30, '#ff5a36', al);
+    X.globalAlpha = al; X.fillStyle = '#151515'; X.beginPath(); X.roundRect ? X.roundRect(35, 216, 200, 46, 23) : X.rect(35, 216, 200, 46); X.fill(); X.globalAlpha = 1;
+    hand('친구랑 이어그려 봐', 135, 246, 21, '#ffd93b', al); big('말되냐', 135, 288, 24, '#151515', al); txt(SHORT, 135, 306, 13, HAND, '#151515', al, 210);
   };
-  const side = (i1, i2, l1, l2, y = 150) => { dr(i1, 1, 14, y, 116); dr(i2, 1, 140, y, 116); hand('→', 135, y + 64, 30); txt(l1, 72, y - 10, 19, HAND, '#5e5a4c', 1, 116); txt(l2, 198, y - 10, 19, HAND, '#5e5a4c', 1, 116); };
+  const side = (i1, i2, l1, l2, y = 140, al = 1) => { dr(i1, 1, 18, y, 112, al); dr(i2, 1, 140, y, 112, al); hand('→', 135, y + 62, 28, '#151515', al); txt(l1, 74, y - 10, 18, HAND, '#5e5a4c', al, 112); txt(l2, 196, y - 10, 18, HAND, '#5e5a4c', al, 112); };
   const fill = [
+    /* 반전 한 컷: 그릴 말 → 첫 그림 → 다음 사람이 읽은 말 → 꺾인 그림 */
     (t) => {
-      if (t < 800) { const al = p(t, 0, 250); hand(a === 0 ? '제시어' : `${jo(N[a], '이', '가')} 읽은 말`, 135, 190, 24, '#5e5a4c', al); big(Wd[a], 135, 250, 50, '#151515', al); }
-      else if (t < 2900) { hand(`${jo(N[a], '이', '가')} 그린 거`, 135, 80, 24); dr(a, p(t, 800, 2700), ...BOX); hand(`그릴 말: ${Wd[a]}`, 135, 420, 24); }
+      if (t < 6800) top(`${Wd[a]} 그렸더니 다음 사람 눈엔?`);
+      if (t < 800) { hand(a === 0 ? '제시어' : `${jo(N[a], '이', '가')} 읽은 말`, 135, 172, 22, '#5e5a4c'); big(Wd[a], 135, 230, 46); sig(); }
+      else if (t < 2900) { dr(a, p(t, 800, 2700), ...BOX); under(`그릴 말: ${Wd[a]}`); sig(N[a]); }
       else if (t < 3700) {
-        const al = p(t, 2900, 3150); hand('다음 사람이 읽은 말', 135, 190, 24, '#5e5a4c', al); big(`“${Wd[b]}”`, 135, 250, 36, '#151515', al);
-        const q = p(t, 3150, 3600); if (q > 0) { X.strokeStyle = '#ff5a36'; X.lineWidth = 5; X.lineCap = 'round'; X.beginPath(); X.moveTo(50, 268); X.quadraticCurveTo(50 + 85 * q, 268 + 10 * q, 50 + 170 * q, 268); X.stroke(); }
+        const al = p(t, 2900, 3150); hand('다음 사람이 읽은 말', 135, 172, 22, '#5e5a4c', al); big(`“${Wd[b]}”`, 135, 230, 36, '#151515', al); sig();
+        const q = p(t, 3150, 3600); if (q > 0) { X.strokeStyle = '#ff5a36'; X.lineWidth = 5; X.lineCap = 'round'; X.beginPath(); X.moveTo(50, 248); X.quadraticCurveTo(50 + 85 * q, 248 + 10 * q, 50 + 170 * q, 248); X.stroke(); }
       }
-      else if (t < 6800) { hand(`${jo(N[b], '이', '가')} 그린 거`, 135, 80, 24); dr(b, p(t, 3700, 5800), ...BOX); hand(`${Wd[a]} → ${Wd[b]}`, 135, 420, 24); if (t > 6000) stamp(6000, t); }
+      else if (t < 6800) { dr(b, p(t, 3700, 5800), ...BOX); under(`${Wd[a]} → ${Wd[b]}`); sig(N[b]); if (t > 6000) stamp(6000, t); }
       if (t >= 6800) endCard(6800, t, Wd[a], Wd[b]);
     },
+    /* 원래 뭐였게?: 꺾인 그림을 첫 프레임부터 보여 주고 댓글로 맞히게 한 뒤 정답 */
     (t) => {
       if (t < 3600) {
-        big('이게 원래 뭐였게?', 135, 84, 26); dr(b, p(t, 0, 1900), ...BOX);
-        if (t >= 2100) { const k = Math.min(2, Math.floor((t - 2100) / 500)); X.fillStyle = '#ff5a36'; X.beginPath(); X.arc(226, 140, 26, 0, 7); X.fill(); big(String(3 - k), 226, 154, 34, '#fffefa'); hand('댓글로 맞혀 봐', 135, 420, 24); }
+        big('이게 원래 뭐였게?', 135, 90, 26); dr(b, 1, ...BOX); sig(N[b]);
+        if (t >= 1000) { const k = Math.min(2, Math.floor((t - 1000) / 870)); X.fillStyle = '#ff5a36'; X.beginPath(); X.arc(226, 132, 24, 0, 7); X.fill(); big(String(3 - k), 226, 145, 32, '#fffefa'); under('댓글로 맞혀 봐', 24); }
       }
-      else if (t < 5800) { big(`정답: ${Wd[a]}`, 135, 84, 28, '#ff5a36'); dr(a, p(t, 3600, 4800), ...BOX); hand(`${jo(N[a], '이', '가')} 그린 거`, 135, 420, 22); }
-      else if (t < 6800) { side(a, b, Wd[a], Wd[b]); hand(`${jo(N[b], '은', '는')} ‘${Wd[b]}’로 읽음`, 135, 340, 22); }
+      else if (t < 5800) { big(`정답: ${Wd[a]}`, 135, 90, 28, '#ff5a36'); dr(a, p(t, 3600, 4800), ...BOX); under('이걸 그렸는데…'); sig(N[a]); }
+      else if (t < 6800) { top(`${Wd[a]} → ${Wd[b]}`, 22, '#151515'); side(a, b, Wd[a], Wd[b]); hand(`${jo(N[b], '은', '는')} ‘${Wd[b]}’로 읽음`, 135, 300, 22, '#151515', 1, 210); }
       if (t >= 6800) endCard(6800, t, Wd[a], Wd[b]);
     },
+    /* 빨리감기: 전부 넘기다 꺾인 곳에서 멈춤 */
     (t) => {
       const hold = 1400, rest = Math.max(280, (3900 - hold) / Math.max(1, n - 1)), dur = S.map((_, i) => (i === b ? hold : rest)), total = dur.reduce((x, y) => x + y, 0), sc = Math.min(1, 3900 / total);
       const end = 3900;
       if (t < end) {
         let acc = 0, i = 0; while (i < n - 1 && t >= acc + dur[i] * sc) { acc += dur[i] * sc; i++; }
-        hand(`${i + 1}/${n} · ${N[i]}`, 135, 80, 22, '#5e5a4c'); dr(i, p(t, acc, acc + 220), ...BOX); big(Wd[i], 135, 424, 30);
+        top(`${Wd[0]}, ${n}명 거치면?`); dr(i, i === 0 ? 1 : p(t, acc, acc + 220), ...BOX); big(Wd[i], 135, SAFE[1] - 2, 28, '#151515', 1, 210); sig(`${i + 1}/${n} ${N[i]}`);
         if (i === b && t > acc + 300) { const al = p(t, acc + 300, acc + 500); X.save(); X.globalAlpha = al; X.translate(202, 113); X.rotate(0.1); X.fillStyle = '#ff5a36'; X.fillRect(-52, -17, 104, 34); X.restore(); hand('여기서 꺾임', 202, 120, 20, '#fffefa', al); }
       }
-      else if (t < 6600) { const al = p(t, end, end + 250); X.globalAlpha = al; big(`${n}명 거치니까`, 135, 90, 30); side(0, n - 1, Wd[0], Wd[n - 1], 160); big(`${Wd[0]} → ${Wd[n - 1]}`, 135, 350, 22, '#ff5a36'); X.globalAlpha = 1; }
+      else if (t < 6600) { const al = p(t, end, end + 250); big(`${n}명 거치니까`, 135, 92, 28, '#151515', al); side(0, n - 1, Wd[0], Wd[n - 1], 150, al); big(`${Wd[0]} → ${Wd[n - 1]}`, 135, 306, 22, '#ff5a36', al, 220); }
       if (t >= 6600) endCard(6600, t, Wd[0], Wd[n - 1]);
     },
   ];
-  return (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
+  const render = (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
+  /* 캔버스 글자는 한글 글꼴 조각을 스스로 받지 않는다. 쓸 글자를 미리 받아 둔다. */
+  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 인정 이게 원래 뭐였게? 정답: 댓글로 맞혀 봐 이걸 그렸는데… 그렸더니 다음 사람 눈엔? 읽은 말 제시어 그릴 말 거치면 거치니까 여기서 꺾임 친구랑 이어그려 봐 은는이가로 읽음 0123456789/,→↓“”‘’'].join(' ');
+  render.fonts = document.fonts ? Promise.all([document.fonts.load(HAND(20), all), document.fonts.load(BIG(20), all)]).catch(() => {}) : Promise.resolve();
+  return render;
 }
 
 async function record(render, prog, stale = () => false) {
@@ -406,6 +450,7 @@ async function record(render, prog, stale = () => false) {
   const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime || !cv.captureStream) throw new Error('unsupported');
   if (document.fonts) await document.fonts.ready;
+  if (render.fonts) await render.fonts;
   const ctx = cv.getContext('2d'); render(ctx, 0);
   const stream = cv.captureStream(30), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6 }), chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -434,7 +479,7 @@ async function route() {
   else if (ss.get('mine') === m[1]) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, jo, scene, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, jo, scene, SAFE, TWIST, SEASON, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }

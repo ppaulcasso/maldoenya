@@ -167,6 +167,7 @@ test('내 차례 뒤 새로고침 → 넘기기 화면 유지', async () => {
   await load(); await firstTurn();
   W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await wait(300);
   assert(q('#sh'), '넘기기 화면이 아님');
+  assert(q('#sh').textContent.includes('단톡방') && q('.lead').textContent.includes('결과도 그 방'), '넘기기가 단톡방 기본이 아님');
   await asReceiver(); assert(q('#gs'), '다른 사람에겐 받는 화면이어야 함');
   return '정상';
 });
@@ -181,12 +182,46 @@ test('영상 장면 3종이 오류 없이 그려짐', async () => {
   return `3종 × 64프레임, 꺾임 표시 ${tag}프레임`;
 });
 
+test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 내용, 서명 표시', async () => {
+  await load(); await firstTurn(); await nextTurn('둘', '아주아주 긴 추측 문장입니다'); await nextTurn('셋', '또 다른 아주 긴 추측');
+  const m = W().__mdy, cv = document.createElement('canvas'); cv.width = 270; cv.height = 480; const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const ink = (x, y, w, h) => { const d = ctx.getImageData(x, y, w, h).data; let c = 0; for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; if ((r < 110 && g < 110 && b < 110) || (r > 200 && g < 140 && b < 120)) c++; } return c; };
+  const out = [];
+  for (const tpl of [0, 1, 2]) {
+    for (const j of [1, 2]) {
+      const r = m.scene(m.chain, j, tpl);
+      for (let t = 0; t < m.T; t += 100) {
+        r(ctx, t);
+        const lo = ink(0, m.SAFE[1] + 4, 270, 480 - m.SAFE[1] - 4), hi = ink(0, 44, 270, m.SAFE[0] - 44 - 3);
+        assert(lo < 15, `형식 ${tpl} ${t}ms: 아래 가림 구역에 글자·그림 ${lo}점`);
+        assert(hi < 15, `형식 ${tpl} ${t}ms: 위 가림 구역에 글자 ${hi}점`);
+      }
+    }
+    const r = m.scene(m.chain, 1, tpl); r(ctx, 0);
+    const first = ink(20, 95, 230, 210); assert(first > 400, `형식 ${tpl} 첫 프레임이 거의 빔(${first}점)`);
+    const d = ctx.getImageData(40, 272, 50, 20).data; let sg = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 168) < 20 && Math.abs(d[i + 1] - 163) < 20 && Math.abs(d[i + 2] - 146) < 20) sg++;
+    assert(sg > 10, `형식 ${tpl} 첫 프레임에 "말되냐" 서명이 없음`);
+    out.push(`형식 ${tpl} 첫 프레임 ${first}점`);
+  }
+  return out.join(', ');
+});
+
+test('제시어는 반전형이 대부분', async () => {
+  await load(); const m = W().__mdy;
+  assert(m.TWIST.length >= 60, '반전형 제시어가 60개 미만: ' + m.TWIST.length);
+  const seen = []; let tw = 0;
+  for (let i = 0; i < 400; i++) { const w = m.rndWord(); if (m.TWIST.includes(w)) tw++; assert(!seen.slice(-14).includes(w), `"${w}"가 15번 안에 다시 나옴`); seen.push(w); }
+  assert(tw / 400 > 0.75, '반전형 비율 ' + tw / 400);
+  return `반전형 ${m.TWIST.length}개 · 계절 ${m.SEASON.length}개 · 400번 중 반전형 ${Math.round(tw / 4)}%`;
+});
+
 test('작은 화면에서 옆으로 안 넘침', async () => {
   const out = [];
   for (const [w, h] of [[320, 568], [375, 560], [414, 896]]) {
     await load('', w, h); assert(!overflow(), `${w}px 첫 화면 넘침`);
     rename('폭' + w); assert(!overflow(), `${w}px 이름 바꾸기 넘침`);
     click('#go'); await until(() => q('#pad')); await wait(100);
+    for (let i = 0; i < 25; i++) { click('#re'); await D().fonts.ready; await wait(30); const wd = q('#wd').getBoundingClientRect(), fb2 = q('#fin').getBoundingClientRect().bottom; assert(fb2 <= h, `${w}×${h}에서 "${q('#wd').textContent}"일 때 "다 그렸어"가 화면 밖`); assert(wd.height <= 50, `${w}px에서 "${q('#wd').textContent}"가 세 줄 이상`); }
     click('#own'); set('#cw', '머리를 굴리다'); await wait(50); assert(!overflow(), `${w}px 직접 쓰기 넘침`);
     assert(!overflow(), `${w}px 그리기 화면 넘침`);
     const fb = q('#fin').getBoundingClientRect().bottom; assert(fb <= h, `${w}×${h}에서 "다 그렸어"가 화면 밖(${Math.round(fb)}px)`);
@@ -211,7 +246,9 @@ test('결과가 열리면 영상이 저절로 준비됨', async () => {
   assert(vis('#sv') !== vis('#dl') || q('#dl').className.includes('ghost'), '보내기·저장 버튼이 둘 다 주 버튼으로 보임');
   assert(!(vis('#sv') && q('#sv').disabled), '다 만들었는데 "만드는 중" 버튼이 보임');
   const ready = vis('#sv') ? '보내기 버튼' : '저장 버튼';
-  const ev = W().__mdy.events; assert(ev.includes('video-prep-t0') && ev.some((e) => e.startsWith('video-ok-t0')), '영상 이벤트 없음');
+  const ev = W().__mdy.events; assert(ev.includes('video-prep-t1') && ev.some((e) => e.startsWith('video-ok-t1')), '기본 형식(원래 뭐였게?) 영상 이벤트 없음');
+  assert(q('.chip[aria-pressed="true"]').dataset.t === '1' && q('.chip').dataset.t === '1', '기본 형식이 "원래 뭐였게?"가 아님');
+  assert(q('#caph').textContent.includes('댓글로 맞혀'), '기본 캡션이 댓글 유도가 아님');
   click('.chip[data-t="2"]'); assert(q('#sv').hidden || q('#sv').disabled, '형식을 바꿨는데 예전 영상이 남음');
   return `${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 ${ready} 준비`;
 }, true);
