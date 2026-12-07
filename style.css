@@ -26,7 +26,7 @@ canvas.th{display:block;width:100%;aspect-ratio:1;border-radius:12px;background:
 .bar i{display:block;height:100%;background:var(--c);width:100%}
 .secs{font:400 26px/1 "Black Han Sans",sans-serif;width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-.tool{min-height:48px;border:2px solid var(--k);border-radius:12px;background:#fff;font:700 15px "Noto Sans KR",sans-serif;color:var(--k);cursor:pointer}
+.tool{min-height:48px;border:2px solid var(--k);border-radius:12px;background:#fff;font:700 clamp(13px,3.9vw,15px) "Noto Sans KR",sans-serif;white-space:nowrap;padding:0 4px;color:var(--k);cursor:pointer}
 .tool[aria-pressed=true]{background:var(--k);color:var(--y)}
 .dots{display:flex;gap:6px;margin:12px 0}
 .dots i{flex:1;height:12px;border-radius:99px;border:2px solid var(--k)}
