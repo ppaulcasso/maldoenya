@@ -141,18 +141,18 @@ function bindName() {
 }
 let recent = [];
 function rndWord() {
-  const from = Math.random() < 0.85 ? TWIST : SEASON; let w, g = 0;
-  do w = from[Math.floor(Math.random() * from.length)]; while (recent.includes(w) && ++g < 30);
+  const fresh = (list) => list.filter((x) => !recent.includes(x));
+  let from = fresh(Math.random() < 0.85 ? TWIST : SEASON); if (!from.length) from = fresh(TWIST);
+  const w = from[Math.floor(Math.random() * from.length)];
   recent = [w, ...recent].slice(0, 15); return w;
 }
 /* 긴 제시어는 한 줄에 들어가게 글자를 줄인다(최소 18px). */
 function fitWord(el) {
   if (!el) return;
   const run = () => {
-    el.style.fontSize = ''; el.style.whiteSpace = 'nowrap';
+    el.style.fontSize = '';
     let s = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth + 1 && s > 18) { s -= 1; el.style.fontSize = s + 'px'; }
-    el.style.whiteSpace = '';
+    while (el.getBoundingClientRect().height > s * 1.6 && s > 18) { s -= 1; el.style.fontSize = s + 'px'; }
   };
   run();
   /* 글꼴(한글은 글자 묶음별로)이 늦게 와서 줄이 바뀌면 다시 맞춘다. */
