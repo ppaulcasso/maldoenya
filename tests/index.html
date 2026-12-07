@@ -146,7 +146,8 @@ test('끝낸 사람은 "결과 보내기", 링크로 본 사람은 "나도 해 �
   await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
   click('#end'); await until(() => q('.title'));
   assert(q('#tell'), '끝낸 사람에게 결과 보내기 버튼이 없음'); assert(!q('#new'), '끝낸 사람에게 "나도 해 보기"가 보임');
-  assert(q('#tell').getBoundingClientRect().bottom < q('#vid').getBoundingClientRect().top, '결과 보내기가 영상보다 아래에 있음');
+  assert(q('#tell').getBoundingClientRect().top > q('#sv').getBoundingClientRect().bottom - 1, '단톡방 올리기가 영상 보내기보다 위에 있음');
+  assert(q('#tell').className.includes('ghost') && !q('#sv').className.includes('ghost'), '주 버튼이 하나가 아님');
   assert(q('#lk'), '스토리 주소 복사 버튼 없음');
   assert(q('#caph').textContent.includes(W().location.host), '캡션에 주소가 없음');
   W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#new'), 3000, '링크로 본 화면');
@@ -177,12 +178,12 @@ test('영상 장면 3종이 오류 없이 그려짐', async () => {
   const m = W().__mdy, cv = document.createElement('canvas'); cv.width = 270; cv.height = 480; const ctx = cv.getContext('2d');
   for (const tpl of [0, 1, 2]) { const r = m.scene(m.chain, 1, tpl); for (let t = 0; t < m.T; t += 125) r(ctx, t); }
   const r2 = m.scene(m.chain, 1, 2); let tag = 0;
-  for (let t = 300; t < 3900; t += 100) { r2(ctx, t); const d = ctx.getImageData(150, 96, 104, 34).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 140 && d[i + 2] < 120) c++; if (c > 600) tag++; }
+  for (let t = 300; t < 3900; t += 100) { r2(ctx, t); const d = ctx.getImageData(30, 136, 70, 18).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60) c++; if (c > 760) tag++; }
   assert(tag > 3, '빨리감기의 "여기서 꺾임" 표시가 안 보임');
   return `3종 × 64프레임, 꺾임 표시 ${tag}프레임`;
 });
 
-test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 카드, 노랑 바탕에 말되냐 표시', async () => {
+test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 그림, 흰 바탕에 말되냐 표시', async () => {
   await load(); await firstTurn(); await nextTurn('둘', '아주아주 긴 추측 문장입니다'); await nextTurn('셋', '또 다른 아주 긴 추측');
   const m = W().__mdy, cv = document.createElement('canvas'); cv.width = 270; cv.height = 480; const ctx = cv.getContext('2d', { willReadFrequently: true });
   const ink = (x, y, w, h) => { const d = ctx.getImageData(x, y, w, h).data; let c = 0; for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; if ((r < 110 && g < 110 && b < 110) || (r > 200 && g < 140 && b < 120)) c++; } return c; };
@@ -192,15 +193,17 @@ test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 카드, 노
       const r = m.scene(m.chain, j, tpl);
       for (let t = 0; t < m.T; t += 100) {
         r(ctx, t);
-        const lo = ink(0, m.SAFE[1] + 4, 270, 480 - m.SAFE[1] - 4), hi = ink(0, 44, 270, m.SAFE[0] - 44 - 3);
+        /* 아래 가림 구역: 안전 구역 바로 밑 흰 틈은 비어 있고, 그 아래는 검정 띠(왼쪽 위 워드마크 자리만 뺌)만 있어야 한다. */
+        const lit = (x, y, w, h) => { const d = ctx.getImageData(x, y, w, h).data; let c = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 60 || d[i + 1] > 60 || d[i + 2] > 60) c++; return c; };
+        const lo = ink(0, m.SAFE[1] + 4, 270, 320 - m.SAFE[1] - 4) + lit(0, 366, 270, 114) + lit(130, 330, 140, 36), hi = ink(0, 44, 270, m.SAFE[0] - 44 - 3);
         assert(lo < 15, `형식 ${tpl} ${t}ms: 아래 가림 구역에 글자·그림 ${lo}점`);
         assert(hi < 15, `형식 ${tpl} ${t}ms: 위 가림 구역에 글자 ${hi}점`);
       }
     }
     const r = m.scene(m.chain, 1, tpl); r(ctx, 0);
     const first = ink(20, 95, 230, 210); assert(first > 400, `형식 ${tpl} 첫 프레임이 거의 빔(${first}점)`);
-    const sg = ink(36, 102, 46, 22); assert(sg > 40, `형식 ${tpl} 첫 프레임 카드에 "말되냐" 표시가 없음(${sg}점)`);
-    const bgc = ctx.getImageData(10, 200, 1, 1).data; assert(bgc[0] > 240 && bgc[1] > 200 && bgc[2] < 90, `형식 ${tpl} 배경이 브랜드 노랑이 아님`);
+    const sg = ink(20, 70, 48, 14); assert(sg > 40, `형식 ${tpl} 첫 프레임 맨 위에 "말되냐" 표시가 없음(${sg}점)`);
+    const bgc = ctx.getImageData(10, 200, 1, 1).data; assert(bgc[0] > 245 && bgc[1] > 245 && bgc[2] > 245, `형식 ${tpl} 배경이 흰색이 아님`);
     out.push(`형식 ${tpl} 첫 프레임 ${first}점`);
   }
   return out.join(', ');
@@ -248,7 +251,7 @@ test('결과가 열리면 영상이 저절로 준비됨', async () => {
   const t0 = performance.now();
   await until(() => (q('#sv') && !q('#sv').disabled && !q('#sv').hidden) || (q('#dl') && !q('#dl').hidden), 15000, '영상 준비');
   const vis = (sel) => q(sel).getBoundingClientRect().height > 0;
-  assert(vis('#sv') !== vis('#dl') || q('#dl').className.includes('ghost'), '보내기·저장 버튼이 둘 다 주 버튼으로 보임');
+  assert(vis('#sv') !== vis('#dl') || q('#dl').className === 'txt', '보내기·저장 버튼이 둘 다 주 버튼으로 보임');
   assert(!(vis('#sv') && q('#sv').disabled), '다 만들었는데 "만드는 중" 버튼이 보임');
   const ready = vis('#sv') ? '보내기 버튼' : '저장 버튼';
   const ev = W().__mdy.events; assert(ev.includes('video-prep-t1') && ev.some((e) => e.startsWith('video-ok-t1')), '기본 형식(원래 뭐였게?) 영상 이벤트 없음');
