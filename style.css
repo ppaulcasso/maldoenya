@@ -72,3 +72,5 @@ input.wordin{font:400 30px/1.15 "Black Han Sans",sans-serif;padding:4px 10px;mar
 .wordrow .word{font-size:clamp(26px,8.5vw,40px)}
 .stage{width:min(100%,300px,max(150px,calc((100svh - 310px) * .5625)))}
 #vid .btn{margin-top:12px}
+.tell~#vid .stage{width:min(100%,300px,max(120px,calc((100svh - 380px) * .5625)))}
+.storyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;font-size:14px;color:var(--soft);word-break:keep-all}

@@ -142,6 +142,20 @@ test('3명부터 중간에 끝내기', async () => {
   return '2명: 버튼 없음, 3명: 끝내기 됨';
 });
 
+test('끝낸 사람은 "결과 보내기", 링크로 본 사람은 "나도 해 보기"', async () => {
+  await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
+  click('#end'); await until(() => q('.title'));
+  assert(q('#tell'), '끝낸 사람에게 결과 보내기 버튼이 없음'); assert(!q('#new'), '끝낸 사람에게 "나도 해 보기"가 보임');
+  assert(q('#tell').getBoundingClientRect().bottom < q('#vid').getBoundingClientRect().top, '결과 보내기가 영상보다 아래에 있음');
+  assert(q('#lk'), '스토리 주소 복사 버튼 없음');
+  assert(q('#caph').textContent.includes(W().location.host), '캡션에 주소가 없음');
+  W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#new'), 3000, '링크로 본 화면');
+  assert(!q('#tell'), '링크로 본 사람에게 결과 보내기가 보임'); assert(q('#new'), '"나도 해 보기"가 없음');
+  assert(q('#new').getBoundingClientRect().top < q('.album').getBoundingClientRect().top, '"나도 해 보기"가 그림 목록 아래에 있음');
+  assert(W().__mdy.events.includes('result-open'), 'result-open 기록 없음');
+  return '두 경우 모두 맞음';
+});
+
 test('시간이 다 되면 자동으로 넘김', async () => {
   await load(); click('#go');
   await until(() => q('#pad')); drawOn(scribble(1)); const t0 = performance.now();

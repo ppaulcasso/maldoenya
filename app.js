@@ -69,6 +69,7 @@ async function unpack(code) {
   return { p: o.p.slice(0, 20), e: !!o.e, s: +o.s || 0, t: o.t.slice(0, MAX).map((x) => ({ n: String(x.n || '익명').slice(0, 10), g: String(x.g || '').slice(0, 20), m: +x.m || 0, strokes: decS(x.s) })) };
 }
 const linkOf = (code) => location.href.split('#')[0] + '#g=' + code;
+const HOME = location.origin + location.pathname, SHORT = HOME.replace(/^https?:\/\//, '').replace(/\/(index\.html)?$/, '');
 
 /* ---------- 그림 ---------- */
 const npts = (st) => st.reduce((a, s) => a + s.pts.length / 2, 0);
@@ -256,10 +257,12 @@ const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], 
 function reveal() {
   const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)];
   let j = n > 1 ? 1 : 0, tpl = 0, made = null, gen = 0, vurl = '';
+  const mine = ss.get('ended') === location.hash.slice(3), resText = `우리 판 결과 나왔어 ㅋㅋ ${W[0]} → ${W[n - 1]} (${n}명). 눌러서 봐`;
   const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="read"><p><small>${esc(x.n)}의 눈엔</small>“${esc(x.g)}”</p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button></div>`}
     <div class="step"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><p class="who">${esc(jo(x.n, '이', '가'))} 그린 거 · 그릴 말: ${esc(W[i])}</p></div>`).join('');
   show(`<p class="turn">결과 · ${n}명</p>
   <p class="title">${esc(jo(W[0], '이', '가'))} ${n}명 거치니까 <b>${esc(W[n - 1])}</b></p>
+  ${mine ? `<button class="btn tell" id="tell" type="button">같이 한 친구들한테 결과 보내기</button>` : ''}
   ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안의 브라우저에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? '<button class="btn" id="ext" type="button">다른 브라우저로 열기</button>' : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
   ${n > 1 ? `<div class="sheet" id="vid">
     <canvas class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기"></canvas>
@@ -268,18 +271,22 @@ function reveal() {
     <p class="status" id="st" role="status"></p>
     <div class="chips" role="group" aria-label="영상 형식">${TPL.map((t, i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === 0}">${t[0]}</button>`).join('')}</div>
     <p class="hint" id="tdesc">${TPL[0][1]}. 아래 그림에서 "이 반전으로"를 누르면 꺾인 곳이 바뀌어요.</p>
-    <p class="hint" id="caph"></p></div>` : ''}
+    <p class="hint" id="caph"></p>
+    <p class="storyrow"><span>스토리에 올리면 링크 스티커에 이 주소를 붙이세요</span><button class="mini" id="lk" type="button">주소 복사</button></p></div>` : ''}
+  ${mine ? '' : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
   <div class="album start"><div class="step"><p class="lab">제시어</p><p class="word">${esc(W[0])}</p></div>${steps}</div>
   <button class="btn ghost" id="res" type="button">결과 링크 보내기</button>
-  <a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>
+  ${mine ? `<a class="btn" href="${esc(HOME)}">새 판 시작</a>` : ''}
   <p class="foot">말되냐 · 판은 링크 안에만 저장돼요</p>`, () => {
     paintThumbs();
     if (inApp) track('inapp-' + inApp);
     const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
-    $('#res').onclick = () => track('result-share') || shareLink(location.href, `우리 판 결과 나왔어: ${W[0]} → ${W[n - 1]}`, $('#res'));
+    $('#res').onclick = () => track('result-share') || shareLink(location.href, resText, $('#res'));
+    const tell = $('#tell'); if (tell) tell.onclick = async () => { track('result-tell'); await shareLink(location.href, resText, tell); tell.textContent = '다른 방에도 보내기'; };
+    const nw = $('#new'); if (nw) nw.addEventListener('click', () => track('new-from-result'));
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
-    const cap = () => tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기`;
+    const cap = () => tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ #말되냐 #이어그리기 ${SHORT}` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐 #말되냐 #이어그리기 ${SHORT}`;
     const copyCap = () => { try { navigator.clipboard.writeText(cap()).catch(() => {}); } catch {} };
     const sv = $('#sv'), dl = $('#dl'), st = $('#st');
     /* 결과가 열리면 영상을 미리 만들어 둔다. 형식이나 반전을 바꾸면 하던 걸 버리고 다시 만든다. */
@@ -314,6 +321,7 @@ function reveal() {
       try { await navigator.share({ files: [made], text: cap() }); track('video-share-done'); } catch {}
     };
     dl.addEventListener('click', () => { track('video-save'); copyCap(); });
+    $('#lk').onclick = () => { track('story-link-copy'); copy(HOME, $('#lk')); };
     const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); prepare(); };
     app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
@@ -355,7 +363,7 @@ function scene(c, j, tpl) {
     X.globalAlpha = al; X.fillStyle = '#ffd93b'; X.fillRect(0, 44, 270, 436); X.globalAlpha = 1;
     big(w1, 135, 170, 34, '#151515', al); hand('↓', 135, 212, 30, '#151515', al); big(w2, 135, 262, 34, '#ff5a36', al);
     X.globalAlpha = al; X.fillStyle = '#151515'; X.beginPath(); X.roundRect ? X.roundRect(35, 320, 200, 54, 27) : X.rect(35, 320, 200, 54); X.fill(); X.globalAlpha = 1;
-    hand('링크 받으면 너 차례', 135, 354, 22, '#ffd93b', al); hand('말되냐 · 프로필 링크', 135, 420, 20, '#151515', al);
+    hand('친구랑 이어그려 봐', 135, 354, 22, '#ffd93b', al); big('말되냐', 135, 424, 26, '#151515', al); txt(SHORT, 135, 450, 15, HAND, '#151515', al, 230);
   };
   const side = (i1, i2, l1, l2, y = 150) => { dr(i1, 1, 14, y, 116); dr(i2, 1, 140, y, 116); hand('→', 135, y + 64, 30); txt(l1, 72, y - 10, 19, HAND, '#5e5a4c', 1, 116); txt(l2, 198, y - 10, 19, HAND, '#5e5a4c', 1, 116); };
   const fill = [
