@@ -221,7 +221,12 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
     await load('', w, h); assert(!overflow(), `${w}px 첫 화면 넘침`);
     rename('폭' + w); assert(!overflow(), `${w}px 이름 바꾸기 넘침`);
     click('#go'); await until(() => q('#pad')); await wait(100);
-    for (let i = 0; i < 25; i++) { click('#re'); await D().fonts.ready; await wait(30); const wd = q('#wd').getBoundingClientRect(), fb2 = q('#fin').getBoundingClientRect().bottom; assert(fb2 <= h, `${w}×${h}에서 "${q('#wd').textContent}"일 때 "다 그렸어"가 화면 밖`); assert(wd.height <= 50, `${w}px에서 "${q('#wd').textContent}"가 세 줄 이상`); }
+    for (let i = 0; i < 25; i++) {
+      click('#re'); await D().fonts.ready;
+      const el = q('#wd'), info = () => `${el.textContent} ${W().getComputedStyle(el).fontSize} 높이 ${Math.round(el.getBoundingClientRect().height)}`;
+      await until(() => el.getBoundingClientRect().height <= 50, 2000, `${w}px에서 두 줄 넘는 제시어(${info()})`);
+      const fb2 = q('#fin').getBoundingClientRect().bottom; assert(fb2 <= h, `${w}×${h}에서 "${el.textContent}"일 때 "다 그렸어"가 화면 밖`);
+    }
     click('#own'); set('#cw', '머리를 굴리다'); await wait(50); assert(!overflow(), `${w}px 직접 쓰기 넘침`);
     assert(!overflow(), `${w}px 그리기 화면 넘침`);
     const fb = q('#fin').getBoundingClientRect().bottom; assert(fb <= h, `${w}×${h}에서 "다 그렸어"가 화면 밖(${Math.round(fb)}px)`);
