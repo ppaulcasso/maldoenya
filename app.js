@@ -364,85 +364,118 @@ function reveal() {
 }
 
 /* ---------- 8초 영상 장면 (270×480 좌표로 그리고 화면 크기에 맞춰 늘림) ----------
+   카톡 미리보기 카드와 같은 세계: 노랑 바탕 위에 스프링 달린 종이 카드가 살짝 기울어 있고, 마지막엔 "말 됨 · 인정" 도장.
    릴스·쇼츠 화면은 위쪽 약 14%와 아래쪽 약 35%를 앱 버튼과 캡션이 가린다(2차 자료 기준).
-   그래서 글자는 y 67~312 안에만 두고, 첫 프레임부터 그림이나 글자가 보이게 한다. */
+   그래서 글자와 카드는 y 67~312 안에만 두고, 첫 프레임부터 카드가 보이게 한다. */
 const SAFE = [67, 312];
 function scene(c, j, tpl) {
   const S = c.t.map((x) => x.strokes), N = c.t.map((x) => x.n), Wd = [c.p, ...c.t.slice(1).map((x) => x.g)], P = S.map(npts), n = S.length;
-  const a = j - 1, b = j, BOX = [40, 102, 190];
+  const a = j - 1, b = j, INK = '#151515', SOFT = '#5e5a4c', PAPER = '#fffefa', Y = '#ffd93b', CORAL = '#ff5a36';
   const p = (t, s, e) => cl((t - s) / (e - s));
   let X;
-  const txt = (s, x, y, size, font, color = '#151515', al = 1, maxW = 230, align = 'center') => {
+  /* 글자: 들어온 투명도에 곱해서 그린다(카드가 흐려지면 글자도 같이 흐려지게). */
+  const txt = (s, x, y, size, font, color = INK, al = 1, maxW = 230, align = 'center') => {
     let z = size; X.font = font(z); while (z > 12 && X.measureText(s).width > maxW) { z -= 1; X.font = font(z); }
-    X.globalAlpha = al; X.fillStyle = color; X.textAlign = align; X.textBaseline = 'alphabetic'; X.fillText(s, x, y); X.globalAlpha = 1;
+    const g = X.globalAlpha; X.globalAlpha = g * al; X.fillStyle = color; X.textAlign = align; X.textBaseline = 'alphabetic'; X.fillText(s, x, y); X.globalAlpha = g;
   };
   const hand = (s, x, y, z = 22, col, al, maxW) => txt(s, x, y, z, HAND, col, al, maxW);
   const big = (s, x, y, z = 40, col, al, maxW) => txt(s, x, y, z, BIG, col, al, maxW);
-  const dr = (i, pr, x, y, s, al = 1) => { X.globalAlpha = al; paint(X, S[i], x, y, s, P[i] * pr + 0.0001); X.globalAlpha = 1; };
-  const top = (s, z = 22, col = '#5e5a4c', al = 1) => hand(s, 135, 90, z, col, al);
-  const under = (s, z = 22, col = '#151515', al = 1) => hand(s, 135, SAFE[1] - 2, z, col, al, 210);
-  /* 그림 왼쪽 아래엔 늘 "말되냐", 오른쪽 아래엔 그린 사람. 화가 서명처럼. */
-  const sig = (name, al = 1) => { txt('말되냐', 42, 288, 15, HAND, '#a8a392', al, 80, 'left'); if (name) txt(name, 228, 288, 15, HAND, '#7d7868', al, 100, 'right'); };
-  const bg = (t) => {
-    X.fillStyle = '#fffefa'; X.fillRect(0, 0, 270, 480);
-    X.strokeStyle = '#c9c6ba'; X.lineWidth = 2; for (let x = 22; x < 270; x += 22) { X.beginPath(); X.arc(x, 20, 4.5, 0, 7); X.stroke(); }
-    X.fillStyle = '#ebe8dc'; X.fillRect(14, 36, 242, 3); X.fillStyle = '#151515'; X.fillRect(14, 36, 242 * t / T, 3);
+  const rr = (x, y, w, h, r) => { X.beginPath(); if (X.roundRect) X.roundRect(x, y, w, h, r); else X.rect(x, y, w, h); };
+  const top = (s, al = 1) => hand(s, 135, 86, 22, INK, al);
+  /* 잉크 상자에 노란 글씨: 앱 결과 제목과 같은 강조 */
+  const inkLabel = (s, y, size = 24, al = 1) => {
+    let z = size; X.font = BIG(z); while (z > 13 && X.measureText(s).width > 214) { z -= 1; X.font = BIG(z); }
+    const w = X.measureText(s).width + 20, g = X.globalAlpha; X.globalAlpha = g * al; X.fillStyle = INK; rr(135 - w / 2, y - z * 0.95, w, z * 1.3, 6); X.fill(); X.globalAlpha = g;
+    txt(s, 135, y, z, BIG, Y, al, 220);
   };
-  const stamp = (t0, t) => {
-    const al = p(t, t0, t0 + 250), sc = 1.6 - 0.6 * al;
-    X.save(); X.globalAlpha = al; X.translate(196, 236); X.rotate(-0.25); X.scale(sc, sc);
-    X.fillStyle = '#fffefa'; X.strokeStyle = '#ff5a36'; X.lineWidth = 4; X.beginPath(); X.arc(0, 0, 40, 0, 7); X.fill(); X.stroke();
-    X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 33, 0, 7); X.stroke();
-    X.fillStyle = '#ff5a36'; X.textAlign = 'center'; X.font = BIG(20); X.fillText('말 됨', 0, 0); X.font = HAND(16); X.fillText('인정', 0, 20);
+  const bg = (t) => {
+    X.fillStyle = Y; X.fillRect(0, 0, 270, 480);
+    X.fillStyle = 'rgba(21,21,21,.14)'; X.fillRect(16, 38, 238, 3); X.fillStyle = INK; X.fillRect(16, 38, 238 * t / T, 3);
+    /* 앱 버튼에 가려지는 아래쪽엔 옅은 워드마크만. 파일로 볼 때 빈 바닥이 아니게. */
+    X.font = BIG(78); X.fillStyle = 'rgba(21,21,21,.07)'; X.textAlign = 'center'; X.textBaseline = 'alphabetic'; X.fillText('말되냐', 135, 420);
+  };
+  /* 종이 카드. 큰 카드는 맨 위 줄에 "말되냐"와 그린 사람, 그 사이에 스프링. 작은 카드는 스프링만. */
+  const BIGC = { x: 135, y: 98, w: 218, h: 208 };
+  const card = (o) => {
+    const { x, y, w, h } = o.box || BIGC, rot = o.rot || 0, al = o.al ?? 1, L = x - w / 2, large = w > 160;
+    X.save(); X.globalAlpha *= al;
+    X.translate(x, y + h / 2); X.rotate((rot * Math.PI) / 180); X.translate(-x, -(y + h / 2));
+    X.save(); X.shadowColor = 'rgba(90,70,0,.32)'; X.shadowBlur = 8; X.shadowOffsetY = 5; X.fillStyle = PAPER; rr(L, y, w, h, 12); X.fill(); X.restore();
+    X.lineWidth = 3; X.strokeStyle = INK; rr(L, y, w, h, 12); X.stroke();
+    const sy = y + 15, k = large ? 4 : 3, gap = large ? 20 : 18, r0 = x - ((k - 1) * gap) / 2;
+    X.lineWidth = 1.6; X.strokeStyle = '#b9b4a2'; for (let i = 0; i < k; i++) { X.beginPath(); X.arc(r0 + i * gap, sy, 4, 0, 7); X.stroke(); }
+    if (large) { txt('말되냐', L + 12, sy + 5, 14, BIG, INK, 1, 60, 'left'); if (o.name) txt(o.name, L + w - 12, sy + 5, 14, HAND, SOFT, 1, 62, 'right'); }
+    if (o.i != null) { const s = large ? 164 : 92; const g = X.globalAlpha; paint(X, S[o.i], x - s / 2, y + (large ? 26 : 22), s, P[o.i] * (o.pr ?? 1) + 0.0001); X.globalAlpha = g; }
+    if (o.body) o.body(x, y, w, h);
+    if (o.label) txt(o.label, x, y + h - 11, large ? 20 : 15, HAND, o.labelCol || INK, 1, w - 22);
     X.restore();
   };
-  const endCard = (t0, t, w1, w2) => {
-    const al = p(t, t0, t0 + 300);
-    X.globalAlpha = al; X.fillStyle = '#ffd93b'; X.fillRect(0, 44, 270, 436); X.globalAlpha = 1;
-    big(w1, 135, 124, 30, '#151515', al); hand('↓', 135, 158, 26, '#151515', al); big(w2, 135, 200, 30, '#ff5a36', al);
-    X.globalAlpha = al; X.fillStyle = '#151515'; X.beginPath(); X.roundRect ? X.roundRect(35, 216, 200, 46, 23) : X.rect(35, 216, 200, 46); X.fill(); X.globalAlpha = 1;
-    hand('친구랑 이어그려 봐', 135, 246, 21, '#ffd93b', al); big('말되냐', 135, 288, 24, '#151515', al); txt(SHORT, 135, 306, 13, HAND, '#151515', al, 210);
+  const stamp = (t0, t, cx = 222, cy = 134, r = 32) => {
+    const al = p(t, t0, t0 + 250); if (al <= 0) return;
+    const sc = (1.3 - 0.3 * al) * (r / 40);
+    X.save(); X.globalAlpha *= al; X.translate(cx, cy); X.rotate(-0.25); X.scale(sc, sc);
+    X.fillStyle = PAPER; X.strokeStyle = CORAL; X.lineWidth = 4; X.beginPath(); X.arc(0, 0, 40, 0, 7); X.fill(); X.stroke();
+    X.lineWidth = 1.5; X.beginPath(); X.arc(0, 0, 33, 0, 7); X.stroke();
+    X.fillStyle = CORAL; X.textAlign = 'center'; X.font = BIG(20); X.fillText('말 됨', 0, 2); X.font = HAND(16); X.fillText('인정', 0, 21);
+    X.restore();
   };
-  const side = (i1, i2, l1, l2, y = 140, al = 1) => { dr(i1, 1, 18, y, 112, al); dr(i2, 1, 140, y, 112, al); hand('→', 135, y + 62, 28, '#151515', al); txt(l1, 74, y - 10, 18, HAND, '#5e5a4c', al, 112); txt(l2, 196, y - 10, 18, HAND, '#5e5a4c', al, 112); };
+  /* 두 장 나란히: 꺾이기 전과 후. 끝 장면도 같은 자리를 써서 이어진다. */
+  const L2 = { x: 72, y: 106, w: 112, h: 134 }, R2 = { x: 198, y: 106, w: 112, h: 134 };
+  const pair = (i1, i2, l1, l2, al = 1) => {
+    card({ box: L2, rot: -3, i: i1, label: l1, al }); card({ box: R2, rot: 3, i: i2, label: l2, al });
+    hand('→', 135, 182, 26, INK, al);
+  };
+  const endCard = (t0, t, i1, i2, w1, w2, fromPair) => {
+    const al = p(t, t0, t0 + 300);
+    if (!fromPair) { const g = X.globalAlpha; X.globalAlpha = al; X.fillStyle = Y; X.fillRect(0, 44, 270, 436); X.globalAlpha = g; pair(i1, i2, w1, w2, al); stamp(t0 + 300, t, 238, 116, 26); }
+    else { pair(i1, i2, w1, w2); stamp(-1, t, 238, 116, 26); }
+    big('말되냐', 135, 92, 30, INK, al);
+    const g = X.globalAlpha; X.globalAlpha = g * al; X.fillStyle = INK; rr(38, 252, 194, 40, 20); X.fill(); X.globalAlpha = g;
+    hand('친구랑 이어그려 봐', 135, 279, 20, Y, al); hand(SHORT, 135, 307, 13, INK, al, 220);
+  };
   const fill = [
-    /* 반전 한 컷: 그릴 말 → 첫 그림 → 다음 사람이 읽은 말 → 꺾인 그림 */
+    /* 반전 한 컷: 제시어 카드 → 첫 그림 → 다음 사람이 읽은 말 → 꺾인 그림 + 도장 */
     (t) => {
       if (t < 6800) top(`${Wd[a]} 그렸더니 다음 사람 눈엔?`);
-      if (t < 800) { hand(a === 0 ? '제시어' : `${jo(N[a], '이', '가')} 읽은 말`, 135, 172, 22, '#5e5a4c'); big(Wd[a], 135, 230, 46); sig(); }
-      else if (t < 2900) { dr(a, p(t, 800, 2700), ...BOX); under(`그릴 말: ${Wd[a]}`); sig(N[a]); }
+      if (t < 800) card({ rot: -2, name: a === 0 ? '' : N[a], body: (x, y) => { hand(a === 0 ? '제시어' : `${jo(N[a], '이', '가')} 읽은 말`, x, y + 84, 20, SOFT); big(Wd[a], x, y + 140, 44, INK, 1, 190); } });
+      else if (t < 2900) card({ rot: -2, name: N[a], i: a, pr: p(t, 800, 2700), label: Wd[a] });
       else if (t < 3700) {
-        const al = p(t, 2900, 3150); hand('다음 사람이 읽은 말', 135, 172, 22, '#5e5a4c', al); big(`“${Wd[b]}”`, 135, 230, 36, '#151515', al); sig();
-        const q = p(t, 3150, 3600); if (q > 0) { X.strokeStyle = '#ff5a36'; X.lineWidth = 5; X.lineCap = 'round'; X.beginPath(); X.moveTo(50, 248); X.quadraticCurveTo(50 + 85 * q, 248 + 10 * q, 50 + 170 * q, 248); X.stroke(); }
+        card({ rot: 2, name: N[b], body: (x, y) => {
+          hand('다음 사람 눈엔', x, y + 84, 20, SOFT); big(`“${Wd[b]}”`, x, y + 136, 34, INK, 1, 190);
+          const q = p(t, 3150, 3600); if (q > 0) { X.strokeStyle = CORAL; X.lineWidth = 5; X.lineCap = 'round'; X.beginPath(); X.moveTo(x - 80, y + 152); X.quadraticCurveTo(x - 80 + 80 * q, y + 160 * 1 + 2 * q, x - 80 + 160 * q, y + 152); X.stroke(); }
+        } });
       }
-      else if (t < 6800) { dr(b, p(t, 3700, 5800), ...BOX); under(`${Wd[a]} → ${Wd[b]}`); sig(N[b]); if (t > 6000) stamp(6000, t); }
-      if (t >= 6800) endCard(6800, t, Wd[a], Wd[b]);
+      else if (t < 6800) { card({ rot: 2, name: N[b], i: b, pr: p(t, 3700, 5600), label: Wd[b] }); stamp(5900, t); }
+      if (t >= 6800) endCard(6800, t, a, b, Wd[a], Wd[b], false);
     },
-    /* 원래 뭐였게?: 꺾인 그림을 첫 프레임부터 보여 주고 댓글로 맞히게 한 뒤 정답 */
+    /* 원래 뭐였게?: 꺾인 그림을 첫 프레임부터 보여 주고 댓글로 맞히게 한 뒤 정답, 마지막에 두 장 나란히 */
     (t) => {
       if (t < 3600) {
-        big('이게 원래 뭐였게?', 135, 90, 26); dr(b, 1, ...BOX); sig(N[b]);
-        if (t >= 1000) { const k = Math.min(2, Math.floor((t - 1000) / 870)); X.fillStyle = '#ff5a36'; X.beginPath(); X.arc(226, 132, 24, 0, 7); X.fill(); big(String(3 - k), 226, 145, 32, '#fffefa'); under('댓글로 맞혀 봐', 24); }
+        big('이게 원래 뭐였게?', 135, 88, 26);
+        card({ rot: 2, name: N[b], i: b, label: '댓글로 맞혀 봐', labelCol: INK });
+        if (t >= 1000) { const k = Math.min(2, Math.floor((t - 1000) / 870)); X.fillStyle = CORAL; X.beginPath(); X.arc(226, 120, 22, 0, 7); X.fill(); big(String(3 - k), 226, 132, 30, INK); }
       }
-      else if (t < 5800) { big(`정답: ${Wd[a]}`, 135, 90, 28, '#ff5a36'); dr(a, p(t, 3600, 4800), ...BOX); under('이걸 그렸는데…'); sig(N[a]); }
-      else if (t < 6800) { top(`${Wd[a]} → ${Wd[b]}`, 22, '#151515'); side(a, b, Wd[a], Wd[b]); hand(`${jo(N[b], '은', '는')} ‘${Wd[b]}’로 읽음`, 135, 300, 22, '#151515', 1, 210); }
-      if (t >= 6800) endCard(6800, t, Wd[a], Wd[b]);
+      else if (t < 5800) { inkLabel(`정답: ${Wd[a]}`, 90, 24); card({ rot: -2, name: N[a], i: a, pr: p(t, 3600, 4800), label: Wd[a] }); }
+      else if (t < 6800) { top(`${Wd[a]} → ${Wd[b]}`); pair(a, b, Wd[a], Wd[b]); stamp(6100, t, 238, 116, 26); hand(`${jo(N[b], '은', '는')} ‘${Wd[b]}’로 읽음`, 135, 284, 20, INK, 1, 220); }
+      if (t >= 6800) endCard(6800, t, a, b, Wd[a], Wd[b], true);
     },
-    /* 빨리감기: 전부 넘기다 꺾인 곳에서 멈춤 */
+    /* 빨리감기: 전부 넘기다 꺾인 곳에서 멈춤, 처음과 끝을 나란히 */
     (t) => {
       const hold = 1400, rest = Math.max(280, (3900 - hold) / Math.max(1, n - 1)), dur = S.map((_, i) => (i === b ? hold : rest)), total = dur.reduce((x, y) => x + y, 0), sc = Math.min(1, 3900 / total);
       const end = 3900;
       if (t < end) {
         let acc = 0, i = 0; while (i < n - 1 && t >= acc + dur[i] * sc) { acc += dur[i] * sc; i++; }
-        top(`${Wd[0]}, ${n}명 거치면?`); dr(i, i === 0 ? 1 : p(t, acc, acc + 220), ...BOX); big(Wd[i], 135, SAFE[1] - 2, 28, '#151515', 1, 210); sig(`${i + 1}/${n} ${N[i]}`);
-        if (i === b && t > acc + 300) { const al = p(t, acc + 300, acc + 500); X.save(); X.globalAlpha = al; X.translate(202, 113); X.rotate(0.1); X.fillStyle = '#ff5a36'; X.fillRect(-52, -17, 104, 34); X.restore(); hand('여기서 꺾임', 202, 120, 20, '#fffefa', al); }
+        top(`${Wd[0]}, ${n}명 거치면?`);
+        card({ rot: i % 2 ? 2 : -2, name: `${i + 1}/${n} ${N[i]}`, i, pr: i === 0 ? 1 : p(t, acc, acc + 220), label: Wd[i] });
+        if (i === b && t > acc + 300) { const al = p(t, acc + 300, acc + 500); X.save(); X.globalAlpha = al; X.translate(202, 113); X.rotate(0.1); X.fillStyle = CORAL; X.fillRect(-52, -17, 104, 34); X.restore(); hand('여기서 꺾임', 202, 120, 19, INK, al); }
       }
-      else if (t < 6600) { const al = p(t, end, end + 250); big(`${n}명 거치니까`, 135, 92, 28, '#151515', al); side(0, n - 1, Wd[0], Wd[n - 1], 150, al); big(`${Wd[0]} → ${Wd[n - 1]}`, 135, 306, 22, '#ff5a36', al, 220); }
-      if (t >= 6600) endCard(6600, t, Wd[0], Wd[n - 1]);
+      else if (t < 6600) { const al = p(t, end, end + 250); big(`${n}명 거치니까`, 135, 90, 26, INK, al); pair(0, n - 1, Wd[0], Wd[n - 1], al); stamp(end + 900, t, 238, 116, 26); hand(`${Wd[0]} → ${Wd[n - 1]}`, 135, 284, 20, INK, al, 220); }
+      if (t >= 6600) endCard(6600, t, 0, n - 1, Wd[0], Wd[n - 1], true);
     },
   ];
-  const render = (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
+  const render = (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); ctx.globalAlpha = 1; bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
   /* 캔버스 글자는 한글 글꼴 조각을 스스로 받지 않는다. 쓸 글자를 미리 받아 둔다. */
-  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 인정 이게 원래 뭐였게? 정답: 댓글로 맞혀 봐 이걸 그렸는데… 그렸더니 다음 사람 눈엔? 읽은 말 제시어 그릴 말 거치면 거치니까 여기서 꺾임 친구랑 이어그려 봐 은는이가로 읽음 0123456789/,→↓“”‘’'].join(' ');
+  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 인정 이게 원래 뭐였게? 정답: 댓글로 맞혀 봐 그렸더니 다음 사람 눈엔? 읽은 말 제시어 거치면 거치니까 여기서 꺾임 친구랑 이어그려 봐 은는이가로 읽음 0123456789/,→“”‘’'].join(' ');
   render.fonts = document.fonts ? Promise.all([document.fonts.load(HAND(20), all), document.fonts.load(BIG(20), all)]).catch(() => {}) : Promise.resolve();
   return render;
 }

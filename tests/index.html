@@ -182,7 +182,7 @@ test('영상 장면 3종이 오류 없이 그려짐', async () => {
   return `3종 × 64프레임, 꺾임 표시 ${tag}프레임`;
 });
 
-test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 내용, 서명 표시', async () => {
+test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 카드, 노랑 바탕에 말되냐 표시', async () => {
   await load(); await firstTurn(); await nextTurn('둘', '아주아주 긴 추측 문장입니다'); await nextTurn('셋', '또 다른 아주 긴 추측');
   const m = W().__mdy, cv = document.createElement('canvas'); cv.width = 270; cv.height = 480; const ctx = cv.getContext('2d', { willReadFrequently: true });
   const ink = (x, y, w, h) => { const d = ctx.getImageData(x, y, w, h).data; let c = 0; for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; if ((r < 110 && g < 110 && b < 110) || (r > 200 && g < 140 && b < 120)) c++; } return c; };
@@ -199,8 +199,8 @@ test('영상 글자는 릴스 안전 구역 안, 첫 프레임부터 내용, 서
     }
     const r = m.scene(m.chain, 1, tpl); r(ctx, 0);
     const first = ink(20, 95, 230, 210); assert(first > 400, `형식 ${tpl} 첫 프레임이 거의 빔(${first}점)`);
-    const d = ctx.getImageData(40, 272, 50, 20).data; let sg = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 168) < 20 && Math.abs(d[i + 1] - 163) < 20 && Math.abs(d[i + 2] - 146) < 20) sg++;
-    assert(sg > 10, `형식 ${tpl} 첫 프레임에 "말되냐" 서명이 없음`);
+    const sg = ink(36, 102, 46, 22); assert(sg > 40, `형식 ${tpl} 첫 프레임 카드에 "말되냐" 표시가 없음(${sg}점)`);
+    const bgc = ctx.getImageData(10, 200, 1, 1).data; assert(bgc[0] > 240 && bgc[1] > 200 && bgc[2] < 90, `형식 ${tpl} 배경이 브랜드 노랑이 아님`);
     out.push(`형식 ${tpl} 첫 프레임 ${first}점`);
   }
   return out.join(', ');
