@@ -59,7 +59,19 @@ const gapBucket = (m) => (m < 10 ? '10m' : m < 60 ? '1h' : m < 360 ? '6h' : m < 
 const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
-const encS = (strokes) => strokes.map((s) => { const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
+/* 보낼 때만 선을 줄인다(더글러스-포이커, 0~255 칸에서 0.9 이하로 벗어나는 점은 버림). 선 굵기 3.4라 눈엔 같고 링크는 짧아진다. */
+function simp(pts, eps = 0.9) {
+  const n = pts.length / 2; if (n < 3) return pts;
+  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const st = [[0, n - 1]];
+  while (st.length) {
+    const [a, z] = st.pop(), ax = pts[2 * a], ay = pts[2 * a + 1], zx = pts[2 * z], zy = pts[2 * z + 1], L = Math.hypot(zx - ax, zy - ay);
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < z; i++) { const px = pts[2 * i], py = pts[2 * i + 1], d = L ? Math.abs((zx - ax) * (ay - py) - (ax - px) * (zy - ay)) / L : Math.hypot(px - ax, py - ay); if (d > md) { md = d; mi = i; } }
+    if (md > eps) { keep[mi] = 1; st.push([a, mi], [mi, z]); }
+  }
+  const o = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(pts[2 * i], pts[2 * i + 1]); return o;
+}
+const encS = (strokes) => strokes.map((s0) => { const s = { w: s0.w, pts: simp(s0.pts) }; const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
 const decS = (arr) => (Array.isArray(arr) ? arr : []).filter(Array.isArray).map((a) => { const pts = []; let x = 0, y = 0; for (let i = 1; i + 1 < a.length; i += 2) { x += a[i] | 0; y += a[i + 1] | 0; pts.push(cl(x, 0, SZ), cl(y, 0, SZ)); } return { w: a[0] ? 1 : 0, pts }; }).filter((s) => s.pts.length);
 async function pack(c) {
   const json = JSON.stringify({ v: 1, p: c.p, e: c.e ? 1 : 0, s: c.s | 0, t: c.t.map((x) => ({ n: x.n, g: x.g, m: x.m | 0, s: encS(x.strokes) })) });
@@ -75,6 +87,19 @@ async function unpack(code) {
   return { p: o.p.slice(0, 20), e: !!o.e, s: +o.s || 0, t: o.t.slice(0, MAX).map((x) => ({ n: String(x.n || '익명').slice(0, 10), g: String(x.g || '').slice(0, 20), m: +x.m || 0, strokes: decS(x.s) })) };
 }
 const linkOf = (code) => location.href.split('#')[0] + '#g=' + code;
+/* 내가 그린 판을 기억한다(카톡 창을 닫아도 남게 localStorage). 판 열쇠 = 제시어|시작 시각|첫 사람.
+   내 링크를 다시 누르면 넘기기 화면, 이미 그린 판이 다시 오면 "다른 친구한테 넘겨 줘". */
+const fpOf = (c) => `${c.p}|${c.s}|${c.t[0] ? c.t[0].n : ''}`;
+const turns = {
+  all() { try { return JSON.parse(store.get('turns') || '{}') || {}; } catch { return {}; } },
+  of(c) { const v = turns.all()[fpOf(c)]; return Array.isArray(v) ? v : []; },
+  mark(c) { const a = turns.all(), f = fpOf(c); a[f] = [...turns.of(c), c.t.length - 1]; const ks = Object.keys(a); if (ks.length > 40) delete a[ks[0]]; store.set('turns', JSON.stringify(a)); },
+};
+const seenKey = (c) => fpOf(c) + '|' + c.t.length;
+const seen = {
+  has(c) { try { return (JSON.parse(store.get('seen') || '[]') || []).includes(seenKey(c)); } catch { return false; } },
+  add(c) { let a = []; try { a = JSON.parse(store.get('seen') || '[]') || []; } catch {} a = [...a.filter((x) => x !== seenKey(c)), seenKey(c)].slice(-40); store.set('seen', JSON.stringify(a)); },
+};
 const HOME = location.origin + location.pathname, SHORT = HOME.replace(/^https?:\/\//, '').replace(/\/(index\.html)?$/, '');
 
 /* ---------- 그림 ---------- */
@@ -216,7 +241,8 @@ function start() {
   draw(rndWord(), (strokes, word, byHand) => { chain = { p: word, e: false, s: nowMin(), t: [{ n: myName(), g: '', m: 0, strokes }] }; afterTurn(byHand); }, true);
 }
 
-function received(code) {
+function received(code, anyway) {
+  if (!anyway && turns.of(chain).length) { already(code); return; }
   const k = chain.t.length, prev = chain.t[k - 1];
   store.set('gotLink', '1');
   trackOnce('recv-' + (k + 1), code);
@@ -283,6 +309,7 @@ function draw(word, done, pickable, lim, lab, ref) {
 
 async function afterTurn(byHand) {
   track('turn-' + chain.t.length);
+  turns.mark(chain);
   if (chain.t.length >= MAX) { chain.e = true; track('end-' + MAX); }
   const code = await pack(chain);
   history.replaceState(null, '', '#g=' + code);
@@ -291,9 +318,46 @@ async function afterTurn(byHand) {
   passed(code, byHand && !TEST);
 }
 
+/* 공유 창이 없으면(카톡 안 등) 문구까지 같이 복사한다: 붙여 넣었을 때 무슨 링크인지 보이게. 돌려주는 값: 'shared' | 'abort' | 복사 성공 여부 */
 async function shareLink(url, text, btn) {
-  if (navigator.share) { try { await navigator.share({ title: '말되냐', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  copy(url, btn);
+  if (navigator.share) { try { await navigator.share({ title: '말되냐', text, url }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'abort'; } }
+  return copy(`${text} ${url}`, btn);
+}
+const passMsg = (k) => `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누르는 사람이 이어 그리기! 앞 그림만 보고 20초`;
+const shareHTML = () => `${navigator.share ? '<button class="btn" id="sh" type="button">단톡방에 던지기</button><button class="btn ghost" id="cp" type="button">링크 복사</button>' : '<button class="btn" id="cp" type="button">링크 복사</button>'}
+  <p class="status" id="ps" role="status"></p>
+  <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">`;
+function bindShare(url, msg, auto) {
+  const sh = $('#sh'), ps = $('#ps');
+  /* 공유 창이 없으면 복사한 뒤 할 일을 말해 준다. */
+  const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '문구랑 링크를 복사했어요. 단톡방에 붙여 넣으면 돼요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.') : '아래 글을 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
+  const cpy = async () => told(await copy(`${msg} ${url}`, $('#cp')));
+  if (sh) sh.onclick = () => track('pass-share') || shareLink(url, msg, sh);
+  $('#cp').onclick = () => { track('pass-copy'); cpy(); };
+  /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
+  if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, sh); else cpy(); }
+}
+function bindEnd(k) {
+  const end = $('#end');
+  if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
+}
+const endHTML = (k) => (k >= MIN_END ? '<button class="txt" id="end" type="button">여기서 끝내고 결과 보기</button><p class="hint c">아무도 안 이으면 나중에 이 링크를 다시 눌러 끝내도 돼요.</p>' : `<p class="hint">${MIN_END}명이 넘으면 중간에 끝낼 수 있어요.</p>`);
+const dotsHTML = (k) => `<div class="dots" aria-hidden="true">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>`;
+
+/* 이미 그린 판이 다시 왔을 때: 다른 친구에게 넘기게. 폰 하나로 돌려 하는 경우를 위해 "그냥 그리기"는 남긴다. */
+function already(code) {
+  const k = chain.t.length, url = linkOf(code);
+  track('already-' + k);
+  show(`${topPlain(`${k} / ${MAX} 완료`)}<h1>이 판엔 이미 그렸어요</h1>
+  ${dotsHTML(k)}
+  <p class="lead">지금 ${k}명까지 이어 그렸어요. 다른 친구가 이어 그리게 단톡방에 다시 던져 주세요. 다 끝나면 결과도 그 방에 올라와요.</p>
+  ${shareHTML()}
+  ${endHTML(k)}
+  <button class="txt" id="anyway" type="button">폰 하나로 돌려 하는 중이면 그냥 그리기</button>
+  <p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+    bindShare(url, passMsg(k)); bindEnd(k);
+    $('#anyway').onclick = () => { track('already-anyway'); received(code, true); };
+  });
 }
 async function copy(s, btn) {
   try { await navigator.clipboard.writeText(s); if (btn) { const o = btn.textContent; btn.textContent = '복사했어요'; setTimeout(() => (btn.textContent = o), 1600); } return true; }
@@ -303,28 +367,15 @@ async function copy(s, btn) {
 /* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
 function passed(code, auto) {
   const k = chain.t.length, url = linkOf(code);
-  const msg = `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누르는 사람이 이어 그리기! 앞 그림만 보고 20초`;
   show(`${topPlain(`${k} / ${MAX} 완료`)}<h1>넘길 차례</h1>
-  <div class="dots" aria-hidden="true">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>
+  ${dotsHTML(k)}
   <div class="mine"><div class="frame sm"><canvas role="img" class="th" data-i="${k - 1}" aria-label="방금 그린 그림"></canvas></div><p>다음 사람은 이 그림 하나만 보고 맞혀요.<span>제시어는 판이 끝날 때까지 비밀</span></p></div>
   <p class="lead">같이 하는 단톡방에 던지세요. 먼저 누른 사람이 이어 그리고, 결과도 그 방에서 다 같이 봐요.</p>
-  ${navigator.share ? '<button class="btn" id="sh" type="button">단톡방에 던지기</button><button class="btn ghost" id="cp" type="button">링크 복사</button>' : '<button class="btn" id="cp" type="button">링크 복사</button>'}
-  <p class="status" id="ps" role="status"></p>
-  <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">
+  ${shareHTML()}
   <p class="hint">한 명에게 보내도 돼요. 둘이 동시에 누르면 판이 두 갈래로 갈라지고 결과도 두 개 나와요.</p>
-  ${k >= MIN_END ? '<button class="txt" id="end" type="button">여기서 끝내고 결과 보기</button>' : `<p class="hint">${MIN_END}명이 넘으면 중간에 끝낼 수 있어요.</p>`}
+  ${endHTML(k)}
   <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
-    paintThumbs();
-    const sh = $('#sh'), ps = $('#ps');
-    /* 공유 창이 없으면(카톡 안 브라우저 등) 복사한 뒤 할 일을 말해 준다. */
-    const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '복사했어요. 이 창을 닫고 단톡방에 붙여 넣으면 돼요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.') : '아래 주소를 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
-    const cpy = async () => told(await copy(url, $('#cp')));
-    if (sh) sh.onclick = () => track('pass-share') || shareLink(url, msg, sh);
-    $('#cp').onclick = () => { track('pass-copy'); cpy(); };
-    /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
-    if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, sh); else cpy(); }
-    const end = $('#end');
-    if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
+    paintThumbs(); bindShare(url, passMsg(k), auto); bindEnd(k);
   });
 }
 
@@ -337,11 +388,16 @@ function reveal() {
   const PRI = mine ? 'btn' : 'btn ghost';
   /* 실시간 방에서 영상을 만들러 왔으면 방으로 돌아갈 길을 남긴다. */
   const bk = (ss.get('backRoom') || '').split('|'), back = bk[1] === location.hash.slice(3) ? bk[0] : '';
+  /* 결과 링크를 받은 친구는 영상 도구보다 "어떻게 변했나"가 먼저: 실시간 방처럼 한 장씩 넘겨 본다. 한 번 다 본 판은 바로 펼친다. */
+  const flip = !mine && !back && n > 1 && !seen.has(chain);
   /* 그린 순서는 웹툰처럼 세로로: 칸 → 여백(다음 사람이 읽은 말) → 칸. 영상에 쓰는 반전 칸에 "여기서 꺾임". */
-  const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}" aria-label="“${esc(x.g)}”에서 꺾인 걸로 영상 만들기">이 반전으로</button></div>`}
-    <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure>`).join('');
+  const steps = chain.t.map((x, i) => `<div class="step" data-k="${i}"${flip && i > 0 ? ' hidden' : ''}>${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}" aria-label="“${esc(x.g)}”에서 꺾인 걸로 영상 만들기">이 반전으로</button></div>`}
+    <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure></div>`).join('');
   const tellBtn = (cls) => (mine ? `<button class="${cls}" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : '');
+  const album = `<section class="album start${flip ? ' flipping' : ''}">${flip ? '' : `<h2>그린 순서<span>${n}명</span></h2>`}<div class="toon"><p class="gut first"><span><small>${flip ? `${esc(jo(chain.t[0].n, '이', '가'))} 받은 ` : ''}제시어</small><b>${esc(W[0])}</b></span></p>${steps}<p class="gut end" id="endl"${flip ? ' hidden' : ''}><b>${n}명 거치니까 이렇게 됨</b></p></div></section>`;
+  const fbar = flip ? `<div class="livebar" id="fbar"><div class="lrow"><button class="btn" id="fnx" type="button">다음 장 · 2 / ${n}</button></div><button class="txt" id="fall" type="button">끝까지 한 번에</button></div>` : '';
   show(`${top(`결과 · ${n}명`)}
+  ${flip ? `<p class="kick">${n}명이 이어 그린 결과</p>${album}${fbar}<div id="after" hidden>` : ''}
   <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${n}명 거치니까</span><b>${esc(W[n - 1])}</b></p>
   ${mine ? (n > 1 ? '' : tellBtn('btn')) : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
   ${n > 1 ? `<div id="vid">
@@ -359,9 +415,9 @@ function reveal() {
       <p class="storyrow"><span>스토리에 올리면 링크 스티커에 이 주소를 붙이세요</span><button class="mini" id="lk" type="button">주소 복사</button></p>
     </details></div>` : ''}
   ${back ? `<a class="btn ghost" href="#r=${esc(back)}">방으로 돌아가기</a>` : ''}
-  <section class="album start"><h2>그린 순서<span>${n}명</span></h2><div class="toon"><p class="gut first"><span><small>제시어</small><b>${esc(W[0])}</b></span></p>${steps}<p class="gut end"><b>${n}명 거치니까 이렇게 됨</b></p></div></section>
+  ${flip ? '' : album}
   ${back ? '' : mine ? `<a class="btn ghost" href="${esc(HOME)}" style="margin-top:32px">새 판 시작</a>` : '<button class="txt" id="res" type="button">결과 링크 보내기</button>'}
-  <p class="foot">판은 링크 안에만 저장돼요</p>`, () => {
+  <p class="foot">판은 링크 안에만 저장돼요</p>${flip ? '</div>' : ''}`, () => {
     paintThumbs();
     if (inApp) track('inapp-' + inApp);
     const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
@@ -411,8 +467,25 @@ function reveal() {
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = (now) => { render(sctx, still ? 6500 : (now - t0) % T); if (!still) loop = requestAnimationFrame(tick); };
-    loop = requestAnimationFrame(tick);
-    prepare();
+    if (!flip) { loop = requestAnimationFrame(tick); prepare(); return; }
+    /* 한 장씩 넘기기: 다 보면 제목·나도 해 보기·영상이 아래에 열리고, 그때부터 영상을 만든다(넘기는 동안 버벅이지 않게). */
+    let k = 0;
+    const open = (to) => {
+      k = Math.min(n - 1, to);
+      app.querySelectorAll('.step').forEach((el) => (el.hidden = +el.dataset.k > k));
+      paintThumbs();
+      const last = app.querySelector(`.step[data-k="${k}"]`);
+      if (k < n - 1) { $('#fnx').textContent = `다음 장 · ${k + 2} / ${n}`; if (last) last.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); return; }
+      /* 끝 장면은 큰 제목("○○가 n명 거치니까 / △△")이 맡는다 */
+      $('#fbar').remove(); $('#after').hidden = false;
+      app.querySelector('.album').classList.remove('flipping');
+      seen.add(chain); track('flip-done');
+      if (last) last.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+      t0 = performance.now(); loop = requestAnimationFrame(tick); prepare();
+    };
+    let at = 0;
+    $('#fnx').onclick = () => { if (Date.now() - at < 300) return; at = Date.now(); open(k + 1); };
+    $('#fall').onclick = () => { track('flip-all'); open(n - 1); };
   });
 }
 
@@ -827,14 +900,21 @@ function liveRoom(code) {
     <p class="lead">${isHost ? '단톡방에 방 링크를 던지세요. 누르면 여기 이름이 떠요.' : `방장이 시작하면 3초 뒤 다 같이 그려요. 한 판 ${Math.max(2, Math.round(Math.min(Math.max(n, LIVE_MIN), RMAX) * (GUESS + SEC + 4) / 60))}분쯤. 이 화면을 켜 두세요.`}</p>
     <div id="ppl">${list}</div>
     ${isHost ? `<button class="${ok ? 'btn ghost' : 'btn'}" id="inv" type="button"${conn.up ? '' : ' disabled'}>${conn.up ? '단톡방에 방 링크 던지기' : '연결하는 중…'}</button><button class="btn" id="st" type="button"${ok ? '' : ' disabled'}>${stTxt}</button>` : ''}
-    ${csLine()}
+    ${csLine()}${isHost ? '<input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="방 링크">' : ''}
     <label class="lab2" for="nm2">친구들한테 보일 이름</label><input type="text" id="nm2" maxlength="8" autocomplete="nickname" enterkeyhint="done" value="${esc(myName(S.ps.filter((p) => p.id !== me).map((p) => p.n)))}">
     <ol class="how"><li><span>다 같이 제시어를 하나씩 받아 ${SEC}초 동안 그려요.</span></li><li><span>옆 사람 그림이 넘어오면 뭐로 보이는지 적고, 그걸 다시 그려요.</span></li><li><span>다 돌면 처음 말이 어떻게 변했는지 한 장씩 같이 넘겨 봐요.</span></li></ol>`, () => {
       const nm = $('#nm2');
       nm.addEventListener('input', () => { const v = nm.value.trim(); if (v) { store.set('name', v); store.set('autoName', ''); } clearTimeout(nm._t); nm._t = setTimeout(hello, 400); });
       nm.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) nm.blur(); });
       if (isHost) {
-        $('#inv').onclick = async () => { track('live-invite'); await shareLink(url, `말되냐 방 열었다 ㅋㅋ 들어와서 같이 그리자 (지금 ${S.ps.length}명)`, $('#inv')); const b = $('#inv'); if (b && b.textContent !== '복사했어요') b.textContent = '한 번 더 던지기'; };
+        $('#inv').onclick = async () => {
+          track('live-invite');
+          const r = await shareLink(url, `말되냐 방 열었다 ㅋㅋ 들어와서 같이 그리자 (지금 ${S.ps.length}명)`, $('#inv'));
+          /* 카톡 안처럼 공유 창이 없으면: 붙여 넣은 뒤 그 링크로 돌아오라고 말해 준다(방은 이 폰이 들고 있다) */
+          if (r === true) status(inApp === 'kakao' ? '복사했어요. 단톡방에 붙여 넣고, 올라간 링크를 눌러 이 방으로 돌아오세요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.');
+          else if (r === false) status('아래 글을 길게 눌러 복사해 단톡방에 붙여 넣어 주세요.');
+          setTimeout(() => { const b = $('#inv'); if (b && b.textContent !== '복사했어요') b.textContent = '한 번 더 던지기'; }, r === true ? 1700 : 0);
+        };
         $('#st').onclick = () => { $('#st').disabled = true; start(); };
       }
     });
@@ -984,7 +1064,7 @@ async function route() {
     return;
   }
   if (chain.e || chain.t.length >= MAX) { if (ss.get('ended') !== m[1]) trackOnce('result-open', m[1]); reveal(); }
-  else if (ss.get('mine') === m[1]) passed(m[1]);
+  else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
 window.__mdy = { pack, unpack, jo, scene, SAFE, TWIST, SEASON, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };

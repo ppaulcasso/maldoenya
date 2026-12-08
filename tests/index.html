@@ -57,7 +57,7 @@ async function firstTurn(name = '하나', word = '개미핥기') {
   await until(() => q('#cp'), 5000, '넘기기 화면');
   if (word) assert(W().__mdy.chain.p === word, '직접 쓴 제시어가 안 들어감: ' + W().__mdy.chain.p);
 }
-async function asReceiver() { W().sessionStorage.removeItem('mine'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
+async function asReceiver() { W().sessionStorage.removeItem('mine'); W().localStorage.removeItem('turns'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
 async function nextTurn(name, guess) {
   await asReceiver(); rename(name); set('#gs', guess); click('#go');
   await until(() => q('#pad')); drawOn(scribble()); click('#fin');
@@ -77,9 +77,13 @@ test('링크 압축 왕복(8장, 실제 크기)', async () => {
   assert(back.p === c.p && back.s === c.s && back.t.length === 8, '기본 값이 다름');
   for (let i = 0; i < 8; i++) {
     assert(back.t[i].n === c.t[i].n && back.t[i].g === c.t[i].g && back.t[i].m === c.t[i].m, i + '번째 이름·추측·시간이 다름');
-    assert(JSON.stringify(back.t[i].strokes.map((s) => s.pts)) === JSON.stringify(c.t[i].strokes.map((s) => s.pts)), i + '번째 획이 다름');
+    /* 보낼 때 선을 줄이므로(0.9칸 이하 흔들림만 버림): 획 수·굵기·시작점·끝점은 같고, 점은 원래 점 중 일부여야 한다 */
+    const A = back.t[i].strokes, B = c.t[i].strokes;
+    assert(A.length === B.length, i + '번째 획 수가 다름');
+    A.forEach((s, j) => { const o = B[j].pts, q2 = s.pts; assert(s.w === B[j].w && q2[0] === o[0] && q2[1] === o[1] && q2.at(-1) === o.at(-1) && q2.at(-2) === o.at(-2) && q2.length <= o.length, i + '번째 ' + j + '획이 다름'); });
   }
-  return `링크 ${code.length + 3}자 (기준 6,000자 미만)` + (code.length < 6000 ? '' : ' 초과!');
+  const raw = c.t.reduce((a, x) => a + x.strokes.reduce((b, s) => b + s.pts.length / 2, 0), 0), kept = back.t.reduce((a, x) => a + x.strokes.reduce((b, s) => b + s.pts.length / 2, 0), 0);
+  return `링크 ${code.length + 3}자 (기준 6,000자 미만), 점 ${raw}→${kept}` + (code.length < 6000 ? '' : ' 초과!');
 });
 
 test('받침에 따라 이/가·은/는', async () => {
@@ -150,11 +154,27 @@ test('끝낸 사람은 "결과 보내기", 링크로 본 사람은 "나도 해 �
   assert(q('#tell').className.includes('ghost') && !q('#sv').className.includes('ghost'), '주 버튼이 하나가 아님');
   assert(q('#lk'), '스토리 주소 복사 버튼 없음');
   assert(q('#caph').textContent.includes(W().location.host), '캡션에 주소가 없음');
-  W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#new'), 3000, '링크로 본 화면');
-  assert(!q('#tell'), '링크로 본 사람에게 결과 보내기가 보임'); assert(q('#new'), '"나도 해 보기"가 없음');
-  assert(q('#new').getBoundingClientRect().top < q('.album').getBoundingClientRect().top, '"나도 해 보기"가 그림 목록 아래에 있음');
+  W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#fnx'), 3000, '링크로 본 화면');
+  assert(!q('#tell'), '링크로 본 사람에게 결과 보내기가 보임');
+  assert(qa('.step:not([hidden])').length === 1 && q('#after').hidden, '링크로 본 사람에게 처음부터 다 펼쳐짐');
+  click('#fnx'); await wait(50); assert(qa('.step:not([hidden])').length === 2, '다음 장이 안 열림');
+  click('#fall'); await wait(50); assert(!q('#after').hidden && !q('#fnx'), '끝까지 보기 뒤에 아래가 안 열림');
+  assert(q('#new') && q('#new').getBoundingClientRect().height > 0, '"나도 해 보기"가 없음');
+  W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await wait(300); assert(!q('#fnx'), '한 번 다 본 판인데 또 한 장씩');
   assert(W().__mdy.events.includes('result-open'), 'result-open 기록 없음');
   return '두 경우 모두 맞음';
+});
+
+test('내 링크를 다시 누르면 넘기기 화면, 이미 그린 판은 넘겨 달라고', async () => {
+  await load(); await firstTurn();
+  W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#cp'), 3000, '내 링크 다시 열기');
+  assert(!q('#gs'), '창을 닫았다 내 링크를 누르니 내 그림을 맞히라고 함');
+  await nextTurn('둘', '두번째');
+  const turnsBackup = W().localStorage.getItem('turns');
+  W().sessionStorage.clear(); W().localStorage.setItem('turns', JSON.stringify({ [Object.keys(JSON.parse(turnsBackup || '{}'))[0] || 'x']: [0] }));
+  W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#anyway'), 3000, '이미 그린 판 화면');
+  click('#anyway'); await until(() => q('#gs'), 3000, '그냥 그리기');
+  return '내 링크 → 넘기기, 이미 그린 판 → 넘겨 달라고(그냥 그리기 가능)';
 });
 
 test('시간이 다 되면 자동으로 넘김', async () => {
