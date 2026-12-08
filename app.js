@@ -60,7 +60,7 @@ const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s
 const unb64u = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
 const encS = (strokes) => strokes.map((s) => { const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
-const decS = (arr) => (Array.isArray(arr) ? arr : []).map((a) => { const pts = []; let x = 0, y = 0; for (let i = 1; i + 1 < a.length; i += 2) { x += a[i] | 0; y += a[i + 1] | 0; pts.push(cl(x, 0, SZ), cl(y, 0, SZ)); } return { w: a[0] ? 1 : 0, pts }; }).filter((s) => s.pts.length);
+const decS = (arr) => (Array.isArray(arr) ? arr : []).filter(Array.isArray).map((a) => { const pts = []; let x = 0, y = 0; for (let i = 1; i + 1 < a.length; i += 2) { x += a[i] | 0; y += a[i + 1] | 0; pts.push(cl(x, 0, SZ), cl(y, 0, SZ)); } return { w: a[0] ? 1 : 0, pts }; }).filter((s) => s.pts.length);
 async function pack(c) {
   const json = JSON.stringify({ v: 1, p: c.p, e: c.e ? 1 : 0, s: c.s | 0, t: c.t.map((x) => ({ n: x.n, g: x.g, m: x.m | 0, s: encS(x.strokes) })) });
   const raw = new TextEncoder().encode(json);
@@ -105,25 +105,47 @@ function paintThumbs(list) {
   });
 }
 function pad(cv, onFirst) {
-  const ctx = cv.getContext('2d'); let strokes = [], cur = null, w = 0, began = false;
+  const ctx = cv.getContext('2d'); let strokes = [], cur = null, w = 0, began = false, pid = null;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(cl((e.clientX - r.left) / r.width) * SZ), Math.round(cl((e.clientY - r.top) / r.height) * SZ)]; };
   const redraw = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); paint(ctx, strokes, 0, 0, cv.width); };
   const fit = () => { const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(); cv.width = cv.height = Math.round(r.width * d); redraw(); };
-  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!began) { began = true; if (onFirst) onFirst(); } try { cv.setPointerCapture(e.pointerId); } catch {} cur = { w, pts: pos(e) }; strokes.push(cur); redraw(); });
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (cur) return; pid = e.pointerId; if (!began) { began = true; if (onFirst) onFirst(); } try { cv.setPointerCapture(e.pointerId); } catch {} cur = { w, pts: pos(e) }; strokes.push(cur); redraw(); });
   cv.addEventListener('pointermove', (e) => {
-    if (!cur) return;
+    if (!cur || e.pointerId !== pid) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of evs.length ? evs : [e]) { const [x, y] = pos(ev), n = cur.pts.length; const dx = x - cur.pts[n - 2], dy = y - cur.pts[n - 1]; if (dx * dx + dy * dy >= 7) cur.pts.push(x, y); }
     redraw();
   });
-  const up = () => { cur = null; };
+  const up = (e) => { if (e.pointerId === pid) { cur = null; pid = null; } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
   const ro = new ResizeObserver(fit); ro.observe(cv);
   return { get strokes() { return strokes; }, undo() { strokes.pop(); redraw(); }, clear() { strokes = []; redraw(); }, set width(v) { w = v; }, stop() { ro.disconnect(); cur = null; } };
 }
 
 /* ---------- 화면 ---------- */
-function show(html, after) { cancelAnimationFrame(loop); app.innerHTML = html; window.scrollTo(0, 0); if (after) after(); }
+/* 화면이 바뀌면 읽는 순서의 첫 제목으로 초점을 옮긴다(화면 읽기 사용자가 새 화면을 듣게). 입력칸이 있으면 after()가 다시 가져간다. */
+function show(html, after) {
+  cancelAnimationFrame(loop); app.innerHTML = html; window.scrollTo(0, 0);
+  const h = app.querySelector('h1:not(.wm),#lab,.kick,.title,#wd,#cd');
+  if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch {} }
+  if (after) after();
+}
+/* 빈 칸으로 누르면: 자리표시 글자만 바꾸지 않고 읽히는 안내를 단다 */
+function nag(inp, msg) {
+  inp.setAttribute('aria-invalid', 'true'); inp.focus();
+  let e = document.getElementById(inp.id + '-err');
+  if (!e) { e = document.createElement('p'); e.id = inp.id + '-err'; e.className = 'err'; e.setAttribute('role', 'status'); inp.after(e); inp.setAttribute('aria-describedby', e.id); }
+  e.textContent = msg;
+  inp.addEventListener('input', () => { inp.removeAttribute('aria-invalid'); e.textContent = ''; }, { once: true });
+}
+/* 아이폰 키보드가 올라오면 아래 버튼이 가려진다: 키보드가 다 뜬 뒤 버튼을 화면 안으로 */
+function keepVisible(inp, target) {
+  inp.addEventListener('focus', () => {
+    const vv = window.visualViewport; let done = false;
+    const f = () => { if (done) return; done = true; if (vv) vv.removeEventListener('resize', f); if (target.isConnected) target.scrollIntoView({ block: 'nearest' }); };
+    if (vv) vv.addEventListener('resize', f); setTimeout(f, 450);
+  });
+}
 const ANIMALS = ['너구리','펭귄','수달','고양이','햄스터','다람쥐','오리','알파카','판다','코알라','부엉이','고래','두더지','미어캣','카피바라','해달'];
 /* 이름은 안 적어도 된다. 처음엔 동물 이름을 주고, 같은 판에 이미 있으면 다른 동물로 바꾼다. */
 function myName(taken = []) {
@@ -201,14 +223,14 @@ function received(code) {
   if (chain.s) trackOnce('gap-' + gapBucket(nowMin() - chain.s - prev.m), code);
   show(`${topPlain(`${k + 1} / ${MAX}번째 차례`)}
   <p class="kick">${k === 1 ? `${esc(jo(prev.n, '이', '가'))} 그린 그림이 너한테 왔어` : `${esc(jo(chain.t[0].n, '이', '가'))} 시작한 그림이 ${k}명을 거쳐 너한테 왔어`}</p>
-  <figure class="rcv"><div class="frame"><canvas class="th" data-i="${k - 1}" aria-label="${esc(prev.n)}의 그림"></canvas></div><figcaption>${esc(jo(prev.n, '이', '가'))} 그린 거 · 제시어는 판이 끝나야 공개</figcaption></figure>
+  <figure class="rcv"><div class="frame"><canvas role="img" class="th" data-i="${k - 1}" aria-label="${esc(prev.n)}의 그림"></canvas></div><figcaption>${esc(jo(prev.n, '이', '가'))} 그린 거 · 제시어는 판이 끝나야 공개</figcaption></figure>
   <label for="gs">이게 뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" placeholder="한 줄로. 예: 눈 달린 사람">
   <button class="btn" id="go" type="button">이걸 그리기</button>
   <p class="hint">정답 맞히기가 아니에요. 보이는 대로, 말 되게. 다 그리면 이 링크를 받은 방에 다시 던지면 돼요.</p>
   ${nameChip(myName(chain.t.map((x) => x.n)))}`, () => {
-    paintThumbs(); bindName();
+    paintThumbs(); bindName(); keepVisible($('#gs'), $('#go'));
     const go = () => {
-      const g = $('#gs').value.trim(); if (!g) { $('#gs').focus(); $('#gs').placeholder = '뭐로 보이는지 한 줄 적어 주세요'; return; }
+      const g = $('#gs').value.trim(); if (!g) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
       const n = myName(chain.t.map((x) => x.n));
       draw(g, (strokes, _w, byHand) => { chain.t.push({ n, g, m: chain.s ? nowMin() - chain.s : 0, strokes }); afterTurn(byHand); });
     };
@@ -221,7 +243,7 @@ function received(code) {
 function draw(word, done, pickable, lim, lab, ref) {
   const total = lim || SEC;
   show(`<p class="lab" id="lab">${esc(lab || '그릴 것 · 말 그대로 그려도 돼요, 글씨만 빼고')}</p>
-  <div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="mini" id="re" type="button">다른 단어</button><button class="mini" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
+  <div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas role="img" class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="mini" id="re" type="button">다른 단어</button><button class="mini" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
   <div class="timer">${lim ? '' : '<small class="tw" id="tw">첫 획부터</small>'}<div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
   <div class="padwrap frame"><canvas class="pad" id="pad" aria-label="그림판"></canvas></div>
   <div class="tools"><button class="tool" id="thin" type="button" aria-pressed="true">얇게</button><button class="tool" id="thick" type="button" aria-pressed="false">굵게</button><button class="tool" id="undo" type="button">되돌리기</button><button class="tool" id="clr" type="button">지우기</button></div>
@@ -284,7 +306,7 @@ function passed(code, auto) {
   const msg = `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누르는 사람이 이어 그리기! 앞 그림만 보고 20초`;
   show(`${topPlain(`${k} / ${MAX} 완료`)}<h1>넘길 차례</h1>
   <div class="dots" aria-hidden="true">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>
-  <div class="mine"><div class="frame sm"><canvas class="th" data-i="${k - 1}" aria-label="방금 그린 그림"></canvas></div><p>다음 사람은 이 그림 하나만 보고 맞혀요.<span>제시어는 판이 끝날 때까지 비밀</span></p></div>
+  <div class="mine"><div class="frame sm"><canvas role="img" class="th" data-i="${k - 1}" aria-label="방금 그린 그림"></canvas></div><p>다음 사람은 이 그림 하나만 보고 맞혀요.<span>제시어는 판이 끝날 때까지 비밀</span></p></div>
   <p class="lead">같이 하는 단톡방에 던지세요. 먼저 누른 사람이 이어 그리고, 결과도 그 방에서 다 같이 봐요.</p>
   ${navigator.share ? '<button class="btn" id="sh" type="button">단톡방에 던지기</button><button class="btn ghost" id="cp" type="button">링크 복사</button>' : '<button class="btn" id="cp" type="button">링크 복사</button>'}
   <p class="status" id="ps" role="status"></p>
@@ -316,14 +338,14 @@ function reveal() {
   /* 실시간 방에서 영상을 만들러 왔으면 방으로 돌아갈 길을 남긴다. */
   const bk = (ss.get('backRoom') || '').split('|'), back = bk[1] === location.hash.slice(3) ? bk[0] : '';
   /* 그린 순서는 웹툰처럼 세로로: 칸 → 여백(다음 사람이 읽은 말) → 칸. 영상에 쓰는 반전 칸에 "여기서 꺾임". */
-  const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}">이 반전으로</button></div>`}
-    <figure class="panel"><div class="frame"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure>`).join('');
+  const steps = chain.t.map((x, i) => `${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}" aria-label="“${esc(x.g)}”에서 꺾인 걸로 영상 만들기">이 반전으로</button></div>`}
+    <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure>`).join('');
   const tellBtn = (cls) => (mine ? `<button class="${cls}" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : '');
   show(`${top(`결과 · ${n}명`)}
   <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${n}명 거치니까</span><b>${esc(W[n - 1])}</b></p>
   ${mine ? (n > 1 ? '' : tellBtn('btn')) : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
   ${n > 1 ? `<div id="vid">
-    <canvas class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기"></canvas>
+    <canvas role="img" class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기: ${esc(W[0])}에서 ${esc(W[n - 1])}까지"></canvas>
     ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? `<button class="btn ghost" id="ext" type="button">사파리·크롬으로 열어서 저장</button>` : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
     <button class="${PRI}" id="sv" type="button" disabled>영상 만드는 중…</button>
     ${tellBtn('btn ghost')}
@@ -385,7 +407,7 @@ function reveal() {
     dl.addEventListener('click', () => { track('video-save'); copyCap(); });
     $('#lk').onclick = () => { track('story-link-copy'); copy(HOME, $('#lk')); };
     const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); prepare(); };
-    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); app.querySelectorAll('.twist').forEach((x) => (x.hidden = +x.dataset.p !== j)); reset(); $('#vid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); app.querySelectorAll('.twist').forEach((x) => (x.hidden = +x.dataset.p !== j)); reset(); $('#vid').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = (now) => { render(sctx, still ? 6500 : (now - t0) % T); if (!still) loop = requestAnimationFrame(tick); };
@@ -544,19 +566,20 @@ async function unzip(b) { return JSON.parse(td.decode(b[0] === 0x7a ? await pipe
 
 /* MQTT 3.1.1 중 꼭 필요한 것만: 접속, 구독, QoS0 발행, 핑. 끊기면 다시 잇는다. */
 function mqtt(url, subs, onMsg, onUp, onDown) {
-  let ws = null, buf = new Uint8Array(0), alive = true, ping = 0, retry = 0, up = false, timer = 0;
+  let ws = null, buf = new Uint8Array(0), alive = true, ping = 0, retry = 0, up = false, timer = 0, rx = Date.now();
   const str = (x) => { const b = te.encode(x); return cat(new Uint8Array([b.length >> 8, b.length & 255]), b); };
   const rl = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; o.push(d); } while (n); return new Uint8Array(o); };
   const pk = (h, body) => cat(new Uint8Array([h]), rl(body.length), body);
   function open() {
     clearTimeout(timer);
     if (!alive || (ws && ws.readyState <= 1)) return;
-    try { ws = new WebSocket(url, ['mqtt']); } catch { later(); return; }
-    ws.binaryType = 'arraybuffer'; buf = new Uint8Array(0);
-    ws.onopen = () => ws.send(pk(0x10, cat(str('MQTT'), new Uint8Array([4, 2, 0, 30]), str('md' + rid(10)))));
-    ws.onmessage = (e) => { buf = cat(buf, new Uint8Array(e.data)); parse(); };
-    ws.onclose = () => { clearInterval(ping); if (up) { up = false; if (onDown) onDown(); } later(); };
-    ws.onerror = () => { try { ws.close(); } catch {} };
+    let s; try { s = ws = new WebSocket(url, ['mqtt']); } catch { later(); return; }
+    /* 처리기는 자기 소켓 것만: 닫히는 중인 옛 소켓이 새 소켓의 핑·상태를 지우지 않게 */
+    s.binaryType = 'arraybuffer'; buf = new Uint8Array(0); rx = Date.now();
+    s.onopen = () => { if (ws === s) s.send(pk(0x10, cat(str('MQTT'), new Uint8Array([4, 2, 0, 30]), str('md' + rid(10))))); };
+    s.onmessage = (e) => { if (ws !== s) return; rx = Date.now(); buf = cat(buf, new Uint8Array(e.data)); parse(); };
+    s.onclose = () => { if (ws !== s) return; clearInterval(ping); if (up) { up = false; if (onDown) onDown(); } later(); };
+    s.onerror = () => { try { s.close(); } catch {} };
   }
   function later() { if (alive) timer = setTimeout(open, Math.min(6000, 400 * 2 ** retry++)); }
   function parse() {
@@ -570,7 +593,9 @@ function mqtt(url, subs, onMsg, onUp, onDown) {
         if (body[1] !== 0) { ws.close(); return; }
         retry = 0;
         ws.send(pk(0x82, cat(new Uint8Array([0, 1]), ...subs.map((t) => cat(str(t), new Uint8Array([0]))))));
-        ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch {} }, 20000);
+        /* 10초마다 핑. 25초 동안 아무것도 안 오면(망 전환, 백그라운드 뒤) 열린 척하는 소켓을 닫고 다시 잇는다. */
+        clearInterval(ping);
+        ping = setInterval(() => { if (Date.now() - rx > 25000) { try { ws.close(); } catch {} return; } try { ws.send(new Uint8Array([0xc0, 0])); } catch {} }, 10000);
       } else if (type === 9) { up = true; if (onUp) onUp(); }
       else if (type === 3) { const tl = (body[0] << 8) | body[1]; let off = 2 + tl; if ((h >> 1) & 3) off += 2; onMsg(td.decode(body.subarray(2, 2 + tl)), body.slice(off)); }
     }
@@ -579,7 +604,7 @@ function mqtt(url, subs, onMsg, onUp, onDown) {
   return {
     pub(topic, bytes) { if (!up) return false; try { ws.send(pk(0x30, cat(str(topic), bytes))); return true; } catch { return false; } },
     get up() { return up; },
-    kick() { retry = 0; open(); },
+    kick() { retry = 0; if (ws && ws.readyState === 1 && Date.now() - rx > 15000) { const old = ws; ws = null; clearInterval(ping); if (up) { up = false; if (onDown) onDown(); } try { old.close(); } catch {} } open(); },
     close() { alive = false; clearTimeout(timer); clearInterval(ping); try { ws.send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
   };
 }
@@ -591,7 +616,9 @@ const toChain = (c) => ({ p: c.p, e: true, s: nowMin(), t: c.t.map((x) => ({ n: 
 function newRoom() {
   track('live-new');
   const code = '0' + rid(8), me = rid(6);
-  ss.set('me:' + code, me); ss.set('host:' + code, me);
+  /* 지난 방 기록은 새 방을 열 때 지운다(localStorage가 쌓이지 않게) */
+  try { Object.keys(localStorage).filter((k) => /^(room|me|host):/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
+  store.set('me:' + code, me); store.set('host:' + code, me);
   location.hash = '#r=' + code;
 }
 
@@ -599,8 +626,9 @@ function liveRoom(code) {
   if (room && room.code === code) return;
   leaveRoom();
   const bi = (+code[0] || 0) % BROKERS.length, base = 'maldoenya/v1/' + code.slice(1);
-  let me = ss.get('me:' + code); if (!me) { me = rid(6); ss.set('me:' + code, me); }
-  const isHost = ss.get('host:' + code) === me;
+  /* 누가 누군지는 localStorage에: 카톡 창을 닫았다 링크로 다시 와도 방장은 방장, 플레이어는 그 자리 */
+  let me = store.get('me:' + code) || ss.get('me:' + code); if (!me) me = rid(6); store.set('me:' + code, me);
+  const isHost = (store.get('host:' + code) || ss.get('host:' + code)) === me;
   const url = HOME + '#r=' + code;
   let S = null, view = '', lastHost = Date.now(), dlLocal = 0, sent = '', ended = false, sticky = null;
   const ivs = [];
@@ -608,24 +636,31 @@ function liveRoom(code) {
   /* ---- 방장: 판을 들고 있는 쪽 ---- */
   let H = null;
   if (isHost) {
-    try { H = JSON.parse(ss.get('room:' + code) || 'null'); } catch {}
+    try { H = JSON.parse(store.get('room:' + code) || ss.get('room:' + code) || 'null'); } catch {}
     if (!H) H = { v: 1, gid: rid(4), ph: 'lobby', host: me, ps: [], ord: [], r: 0, R: 0, dl: 0, ch: [], sub: {}, sh: { c: 0, k: 0 }, lol: [] };
   }
-  const save = () => ss.set('room:' + code, JSON.stringify(H));
+  const save = () => store.set('room:' + code, JSON.stringify(H));
   const view4 = () => ({ k: 'st', v: H.v, gid: H.gid, ph: H.ph, host: H.host, ps: H.ps, ord: H.ord, r: H.r, R: H.R, left: H.dl - Date.now(), ch: H.ch, dn: Object.keys(H.sub), sh: H.sh, lol: H.lol });
-  async function cast(full = true, extra) {
+  /* 보내는 순서를 지킨다(큰 상태를 압축하는 동안 작은 변화가 먼저 나가 버리지 않게). 변화 조각엔 바로 앞 판 번호 b를 붙여, 앞을 놓친 폰은 전체를 다시 받는다. */
+  let pq = Promise.resolve();
+  const out = (msg) => { pq = pq.then(async () => { if (conn) conn.pub(base + '/a', await zip(msg)); }).catch(() => {}); };
+  function cast(full = true, extra) {
     H.v++; save();
-    const msg = full ? view4() : { k: extra.k, v: H.v, ...extra };
+    const msg = full ? view4() : { k: extra.k, v: H.v, b: H.v - 1, ...extra };
     onState(JSON.parse(JSON.stringify(msg)));
-    if (conn) conn.pub(base + '/a', await zip(msg));
+    out(msg);
   }
   function uniq(n, id) { const taken = H.ps.filter((p) => p.id !== id).map((p) => p.n); let m = n, i = 2; while (taken.includes(m)) m = n.slice(0, 7) + i++; return m; }
+  const seen = {};
   function hostOn(m) {
     if (!m || typeof m.id !== 'string') return;
+    seen[m.id] = Date.now();
+    if (m.k === 'ka') return;
     if (m.k === 'hi') {
       const n = String(m.n || '익명').slice(0, 8), p = H.ps.find((x) => x.id === m.id);
       if (p) p.n = uniq(n, m.id);
       else if (H.ph === 'lobby' && H.ps.length < MAX) H.ps.push({ id: m.id, n: uniq(n, m.id) });
+      else if (H.ph === 'lobby') { out({ k: 'full', to: m.id }); return; }
       cast();
     } else if (m.k === 'sub') {
       if (H.ph !== 'play' || m.r !== H.r || m.gid !== H.gid || !H.ord.includes(m.id) || H.sub[m.id]) return;
@@ -658,7 +693,9 @@ function liveRoom(code) {
     else H.dl = Date.now() + (GUESS + SEC + 2) * 1000;
     cast();
   }
+  let nextAt = 0;
   function next(all) {
+    if (Date.now() - nextAt < 300) return; nextAt = Date.now();
     const N = H.ord.length, R = H.R;
     if (H.sh.k < R - 1) H.sh = { c: H.sh.c, k: all ? R - 1 : H.sh.k + 1 };
     else if (H.sh.c < N - 1) H.sh = { c: H.sh.c + 1, k: 0 };
@@ -668,24 +705,50 @@ function liveRoom(code) {
   function again() { track('live-again'); H.ph = 'lobby'; H.ord = []; H.ch = []; H.sub = {}; H.r = 0; cast(); }
 
   /* ---- 모두: 방장이 보낸 상태를 그린다 ---- */
-  const send = async (m) => { m.id = me; if (isHost) hostOn(m); else if (conn) conn.pub(base + '/h', await zip(m)); };
-  const hello = () => send({ k: 'hi', n: myName(S ? S.ps.filter((p) => p.id !== me).map((p) => p.n) : []) });
+  const send = async (m) => { m.id = me; if (isHost) { hostOn(m); return true; } return conn ? conn.pub(base + '/h', await zip(m)) : false; };
+  /* 인사는 1.5초에 한 번까지: 꽉 찬 방이나 놓친 상태 때문에 인사·상태가 끝없이 오가지 않게 */
+  let hiAt = 0, hiT = 0, full = false;
+  const hello = () => {
+    const wait = 1500 - (Date.now() - hiAt); clearTimeout(hiT);
+    if (wait > 0) { hiT = setTimeout(hello, wait); return; }
+    hiAt = Date.now(); send({ k: 'hi', n: myName(S ? S.ps.filter((p) => p.id !== me).map((p) => p.n) : []) });
+  };
+  /* 낸 그림은 방장이 받았다고(dn) 할 때까지 다시 보낸다. 공개 중계는 메시지를 잃을 수 있다. */
+  let pend = null, pendAt = 0;
+  function resend() {
+    if (!pend || !S) return;
+    if (S.gid + ':' + S.r !== pend.key || S.ph !== 'play' || (S.dn || []).includes(me)) { pend = null; return; }
+    if (Date.now() - pendAt > 1500) { pendAt = Date.now(); send(pend.m); }
+  }
+  const num = (x) => (Number.isFinite(+x) ? Math.floor(+x) : 0);
   function onState(m) {
-    if (m.k === 'hb') { lastHost = Date.now(); if (!S || m.v > S.v) hello(); return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.k === 'full') { if (m.to === me && !isHost) { full = true; spect('방이 꽉 찼어요', `한 방에 ${MAX}명까지예요. 누가 나가면 다시 들어올 수 있어요.`); } return; }
+    if (m.k === 'hb') { lastHost = Date.now(); if (!S || num(m.v) > S.v) hello(); resend(); return; }
     if (!S && m.k !== 'st') { hello(); return; }
-    if (S && m.v <= S.v) return;
+    if (S && num(m.v) <= S.v) return;
     lastHost = Date.now();
-    if (m.k === 'st') { S = m; dlLocal = Date.now() + (m.left || 0); }
-    else if (m.k === 'pg') { S.v = m.v; S.dn = m.dn; }
-    else if (m.k === 'sh') { S.v = m.v; S.sh = m.sh; }
-    else if (m.k === 'lol') { S.v = m.v; S.lol = m.lol; pop(m.n); return; }
-    if (S.ph === 'lobby' && !S.ps.some((p) => p.id === me) && !isHost) hello();
+    if (m.k === 'st') {
+      /* 방 코드만 알면 누구나 보낼 수 있으니, 숫자는 숫자로, 목록은 목록으로만 받는다 */
+      if (!Array.isArray(m.ps) || !Array.isArray(m.ord) || !Array.isArray(m.ch) || (S && m.host !== S.host)) return;
+      m.v = num(m.v); m.r = num(m.r); m.R = num(m.R); m.sh = { c: num(m.sh && m.sh.c), k: num(m.sh && m.sh.k) };
+      S = m; dlLocal = Date.now() + num(m.left);
+    } else {
+      if (num(m.b) !== S.v) { hello(); return; }
+      if (m.k === 'pg') { S.v = num(m.v); S.dn = Array.isArray(m.dn) ? m.dn : []; }
+      else if (m.k === 'sh') { S.v = num(m.v); S.sh = { c: num(m.sh && m.sh.c), k: num(m.sh && m.sh.k) }; }
+      else if (m.k === 'lol') { S.v = num(m.v); S.lol = Array.isArray(m.lol) ? m.lol : []; pop(String(m.n || '누군가').slice(0, 8)); return; }
+      else return;
+    }
+    if (S.ph === 'lobby' && !S.ps.some((p) => p.id === me) && !isHost && !full) hello();
+    if (S.ps.some((p) => p.id === me)) full = false;
+    resend();
     render();
   }
   let q = Promise.resolve();
   const conn = mqtt(BROKERS[bi], [base + (isHost ? '/h' : '/a')], (t, b) => {
     q = q.then(() => unzip(b)).then((m) => (isHost ? hostOn(m) : onState(m))).catch(() => {});
-  }, () => { status(''); if (isHost) cast(); else hello(); }, () => status('연결이 끊겼어요. 다시 잇는 중…'));
+  }, () => { status(''); if (isHost) cast(); else { hello(); pendAt = 0; resend(); } }, () => status('연결이 끊겼어요. 다시 잇는 중…'));
   const kick = () => { if (document.visibilityState === 'visible') conn.kick(); };
   document.addEventListener('visibilitychange', kick);
   let tick = 0;
@@ -694,10 +757,19 @@ function liveRoom(code) {
     tick++;
     if (isHost) {
       if (H.ph === 'play' && Date.now() > H.dl + GRACE) advance();
-      if (tick % 4 === 0 && conn.up) conn.pub(base + '/a', await zip({ k: 'hb', v: H.v }));
-    } else if (!S && Date.now() - born > 9000) status('방장 화면이 꺼져 있으면 못 들어가요. 방장에게 이 방 화면을 켜 달라고 해 주세요.');
-    else if (S && Date.now() - lastHost > 12000) status('방장 연결을 기다리는 중… 방장이 이 화면을 닫으면 판이 멈춰요.');
-    else if (S && sticky && sticky.startsWith('방장')) status('');
+      if (tick % 4 === 0 && conn.up) out({ k: 'hb', v: H.v });
+      /* 로비에서 30초 넘게 소식 없는 사람(창을 닫고 간 사람)은 자리에서 뺀다 */
+      if (H.ph === 'lobby' && tick % 5 === 0 && conn.up && Date.now() - born > 30000) {
+        const now = Date.now(), keep = H.ps.filter((p) => p.id === me || now - (seen[p.id] || born) < 30000);
+        if (keep.length !== H.ps.length) { H.ps = keep; cast(); }
+      }
+    } else {
+      if (S && S.ph === 'lobby' && tick % 8 === 0 && S.ps.some((p) => p.id === me)) send({ k: 'ka' });
+      if (!S && Date.now() - born > 9000) status('방장 화면이 꺼져 있으면 못 들어가요. 방장에게 이 방 화면을 켜 달라고 해 주세요.');
+      else if (S && S.ph !== 'end' && Date.now() - lastHost > 60000) status('방장이 나간 것 같아요. 판이 멈췄어요.', true);
+      else if (S && Date.now() - lastHost > 12000) status('방장 연결을 기다리는 중… 방장이 이 화면을 닫으면 판이 멈춰요.');
+      else if (S && sticky && sticky.startsWith('방장')) status('');
+    }
   }, 1000));
   /* 판 도중 방장이 실수로 나가지 않게 묻고, 화면이 꺼지지 않게 잡아 둔다. */
   const bu = (e) => { if (isHost && (H.ph === 'play' || H.ph === 'show')) { e.preventDefault(); e.returnValue = ''; } };
@@ -709,23 +781,31 @@ function liveRoom(code) {
   if (isHost && H.ps.length <= 1 && H.ph === 'lobby') setTimeout(() => {
     if (conn.up || room !== R || bi >= BROKERS.length - 1) return;
     const nc = String(bi + 1) + code.slice(1);
-    ss.set('me:' + nc, me); ss.set('host:' + nc, me); track('live-broker-' + (bi + 1));
+    store.set('me:' + nc, me); store.set('host:' + nc, me); track('live-broker-' + (bi + 1));
     location.replace('#r=' + nc);
   }, 7000);
 
-  function status(t) { const el = app.querySelector('#cs'); if (el) el.textContent = t; sticky = t; }
+  /* 상태 줄이 없는 화면(그리기·맞히기)에선 위에 띠로 띄운다. 방장이 나가면 처음으로 갈 길을 준다. */
+  function status(t, out2) {
+    sticky = t; const el = app.querySelector('#cs'); if (el) el.textContent = t;
+    let b = document.getElementById('rbn');
+    if (!t || el) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'rbn'; b.className = 'rbn'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+    b.innerHTML = esc(t) + (out2 ? ` <a href="${esc(HOME)}">처음으로</a>` : '');
+  }
   const csLine = () => `<p class="status" id="cs" role="status">${esc(sticky ?? '')}</p>`;
   const left = () => Math.max(0, (dlLocal - Date.now()) / 1000);
   const nameOf = (id) => (S.ps.find((p) => p.id === id) || { n: '익명' }).n;
 
   function render() {
-    document.title = S && S.ph === 'play' && S.ord.includes(me) && sent !== S.gid + ':' + S.r ? '그릴 차례 · 말되냐' : S && S.ph === 'show' ? '결과 공개 중 · 말되냐' : TITLE0;
+    const did = S && (sent === S.gid + ':' + S.r || (S.dn || []).includes(me));
+    document.title = S && S.ph === 'play' && S.ord.includes(me) && !did ? '그릴 차례 · 말되냐' : S && S.ph === 'show' ? '결과 공개 중 · 말되냐' : TITLE0;
     if (!S) { if (view !== 'wait') { view = 'wait'; show(`${topPlain('방')}<h1>방에 들어가는 중</h1><p class="lead">친구가 그림 이어그리기 방에 불렀어요. 방장 폰에 연결하고 있어요.</p>${csLine()}<p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`); } return; }
     const inGame = S.ord.includes(me), key = S.gid + ':' + S.r;
     if (S.ph === 'lobby') return lobby();
     if (S.ph === 'play') {
       if (!inGame) return spect('이미 시작한 판이에요', `지금 ${S.R}바퀴 중 ${S.r + 1}바퀴째. 이번 판이 끝나면 바로 같이 할 수 있어요. 이 화면을 켜 두세요.`);
-      if (sent === key) return waitRound();
+      if (did) return waitRound();
       return turn(key);
     }
     if (S.ph === 'show') return showTime();
@@ -737,7 +817,7 @@ function liveRoom(code) {
     const stTxt = ok ? `${n}명으로 시작` : `${LIVE_MIN - n}명 더 오면 시작할 수 있어요`;
     if (view === k) {
       $('#ppl').innerHTML = list; $('#cnt').textContent = `방 · ${n}명`;
-      if (isHost) { const st = $('#st'); st.disabled = !ok; st.textContent = stTxt; $('#inv').className = ok ? 'btn ghost' : 'btn'; }
+      if (isHost) { const st = $('#st'); st.disabled = !ok; st.textContent = stTxt; const inv = $('#inv'); inv.className = ok ? 'btn ghost' : 'btn'; if (inv.disabled !== !conn.up) { inv.disabled = !conn.up; inv.textContent = conn.up ? '단톡방에 방 링크 던지기' : '연결하는 중…'; } }
       return;
     }
     view = k;
@@ -746,7 +826,7 @@ function liveRoom(code) {
     <h1>${isHost ? '친구들 부르기' : '들어왔다'}</h1>
     <p class="lead">${isHost ? '단톡방에 방 링크를 던지세요. 누르면 여기 이름이 떠요.' : `방장이 시작하면 3초 뒤 다 같이 그려요. 한 판 ${Math.max(2, Math.round(Math.min(Math.max(n, LIVE_MIN), RMAX) * (GUESS + SEC + 4) / 60))}분쯤. 이 화면을 켜 두세요.`}</p>
     <div id="ppl">${list}</div>
-    ${isHost ? `<button class="${ok ? 'btn ghost' : 'btn'}" id="inv" type="button">단톡방에 방 링크 던지기</button><button class="btn" id="st" type="button"${ok ? '' : ' disabled'}>${stTxt}</button>` : ''}
+    ${isHost ? `<button class="${ok ? 'btn ghost' : 'btn'}" id="inv" type="button"${conn.up ? '' : ' disabled'}>${conn.up ? '단톡방에 방 링크 던지기' : '연결하는 중…'}</button><button class="btn" id="st" type="button"${ok ? '' : ' disabled'}>${stTxt}</button>` : ''}
     ${csLine()}
     <label class="lab2" for="nm2">친구들한테 보일 이름</label><input type="text" id="nm2" maxlength="8" autocomplete="nickname" enterkeyhint="done" value="${esc(myName(S.ps.filter((p) => p.id !== me).map((p) => p.n)))}">
     <ol class="how"><li><span>다 같이 제시어를 하나씩 받아 ${SEC}초 동안 그려요.</span></li><li><span>옆 사람 그림이 넘어오면 뭐로 보이는지 적고, 그걸 다시 그려요.</span></li><li><span>다 돌면 처음 말이 어떻게 변했는지 한 장씩 같이 넘겨 봐요.</span></li></ol>`, () => {
@@ -765,7 +845,9 @@ function liveRoom(code) {
   }
   function submit(key, g, strokes) {
     if (sent === key) return; sent = key;
-    send({ k: 'sub', gid: S.gid, r: S.r, g, s: encS(strokes) });
+    const [gid, r] = key.split(':');
+    pend = { key, m: { k: 'sub', gid, r: +r, g, s: encS(strokes) } }; pendAt = Date.now();
+    send(pend.m);
     render();
   }
   function turn(key) {
@@ -789,15 +871,15 @@ function liveRoom(code) {
     const gLeft = () => left() - SEC - 2;
     show(`${topPlain(`${S.r + 1} / ${S.R}바퀴`)}
     <p class="kick">${esc(jo(from, '이', '가'))} 그린 거야</p>
-    <figure class="rcv"><div class="frame"><canvas class="th" data-i="0" aria-label="${esc(from)}의 그림"></canvas></div><figcaption>제시어는 끝나야 공개</figcaption></figure>
-    <label for="gs">뭐로 보여? 보이는 대로 한 줄</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" placeholder="예: 눈 달린 사람">
+    <figure class="rcv"><div class="frame"><canvas role="img" class="th" data-i="0" aria-label="${esc(from)}의 그림"></canvas></div><figcaption>제시어는 끝나야 공개</figcaption></figure>
     <div class="gtimer" aria-hidden="true"><i id="gb"></i></div>
+    <label for="gs">뭐로 보여? 보이는 대로 한 줄</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" placeholder="예: 눈 달린 사람">
     <button class="btn" id="go" type="button">이걸 그리기<span class="bs" id="lt">${Math.max(0, Math.ceil(gLeft()))}</span></button>`, () => {
-      paintThumbs([{ strokes: decS(prev.s) }]);
+      paintThumbs([{ strokes: decS(prev.s) }]); keepVisible($('#gs'), $('#go'));
       const g0 = Math.max(1, gLeft());
       const go = (auto) => {
         let g = $('#gs').value.trim();
-        if (!g && !auto) { $('#gs').focus(); $('#gs').placeholder = '뭐로 보이는지 한 줄 적어 주세요'; return; }
+        if (!g && !auto) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
         clearInterval(t); view = key + ':draw';
         if (g) draw(g, (st) => submit(key, g, st), false, lim());
         else draw('보이는 대로 따라 그리기', (st) => submit(key, '뭔지 모르겠음', st), false, lim(), '맞히기 시간 끝 · 오른쪽 그림을 따라 그려요', decS(prev.s));
@@ -819,8 +901,8 @@ function liveRoom(code) {
     view = k;
     const N = S.ord.length, nxt = nameOf(S.ord[(S.ord.indexOf(me) + 1) % N]), prv = nameOf(S.ord[(S.ord.indexOf(me) - 1 + N) % N]);
     show(`${topPlain(`${S.r + 1} / ${S.R}바퀴`)}<h1>다 그렸다</h1><p class="lead">${S.r + 1 < S.R ? `네 그림은 ${esc(nxt)}한테 가고, 너한텐 ${esc(prv)} 그림이 와요. 다 그리면 바로 넘어가요.` : '마지막 바퀴. 다 그리면 바로 결과 공개.'}</p>
-    <div id="ppl"><ul class="ppl">${dots}</ul></div><p class="hint"><span id="wn">${wn}</span>늦어도 <b id="lt">${Math.ceil(left())}</b>초 뒤엔 넘어가요</p>${csLine()}`, () => {
-      const t = setInterval(() => { const lt = $('#lt'); if (!lt) { clearInterval(t); return; } lt.textContent = Math.ceil(left()); }, 500);
+    <div id="ppl"><ul class="ppl">${dots}</ul></div><p class="hint"><span id="wn">${wn}</span>늦어도 <b id="wlt">${Math.ceil(left())}</b>초 뒤엔 넘어가요</p>${csLine()}`, () => {
+      const t = setInterval(() => { const lt = $('#wlt'); if (!lt) { clearInterval(t); return; } lt.textContent = Math.ceil(left()); }, 500);
     });
   }
   /* 웃음: 누르면 모두의 화면에 "이름 ㅋㅋㅋ"가 잠깐 떠오른다. 판마다 센 수로 영상 만들 판을 고른다. */
@@ -851,10 +933,10 @@ function liveRoom(code) {
     if (view === key) { reveal(); return; }
     view = key;
     const steps = ch.t.map((x, i) => `<div class="step" data-k="${i}"${i > k ? ' hidden' : ''}>${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p></div>`}
-      <figure class="panel"><div class="frame"><canvas class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure></div>`).join('');
+      <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure></div>`).join('');
     show(`${topPlain(`결과 공개 · ${c + 1} / ${N}판`)}
     <div class="toon live" aria-live="polite"><p class="gut first"><span><small>${esc(jo(ch.t[0].n, '이', '가'))} 받은 제시어</small><b>${esc(ch.p)}</b></span></p>${steps}<p class="gut end" id="endl"${k < R - 1 ? ' hidden' : ''}><b>${R}명 거치니까 이렇게 됨</b></p></div>
-    <div class="livebar"><div class="lrow"><button class="lolb" id="lb" type="button" aria-label="웃겨요">ㅋㅋㅋ<span id="lc"></span></button>${isHost ? '<button class="btn" id="nx" type="button">다음 장</button>' : '<p class="hint">방장이 한 장씩 넘기는 중</p>'}</div>${isHost ? '<button class="txt" id="al" type="button">이 판 끝까지 한 번에</button>' : ''}${csLine()}</div>`, () => {
+    <div class="livebar"><div class="lrow"><button class="lolb" id="lb" type="button">ㅋㅋㅋ<span id="lc"></span></button>${isHost ? '<button class="btn" id="nx" type="button">다음 장</button>' : '<p class="hint">방장이 한 장씩 넘기는 중</p>'}</div>${isHost ? '<button class="txt" id="al" type="button">이 판 끝까지 한 번에</button>' : ''}${csLine()}</div>`, () => {
       $('#lb').onclick = laugh;
       if (isHost) { $('#nx').onclick = () => next(false); $('#al').onclick = () => next(true); }
       reveal();
@@ -864,7 +946,7 @@ function liveRoom(code) {
     const k = 'end:' + S.gid; if (view === k) return; view = k;
     const N = S.ord.length, lol = S.lol || [], best = Math.max(0, ...S.ch.map((_, i) => lol[i] || 0));
     const lastOf = (ch) => ch.t[ch.t.length - 1] || { g: '', s: [] };
-    const rows = S.ch.map((ch, i) => `<li><div class="frame sm"><canvas class="th" data-i="${i}" aria-label="마지막 그림"></canvas></div><p><small>처음 말 · ${esc(ch.p)}</small><b>${esc(lastOf(ch).g || ch.p)}</b>${lol[i] ? `<span class="lolc">ㅋ ${lol[i]}${best && lol[i] === best ? ' · 제일 웃김' : ''}</span>` : ''}</p><button class="pick" type="button" data-c="${i}">영상</button></li>`).join('');
+    const rows = S.ch.map((ch, i) => `<li><div class="frame sm"><canvas role="img" class="th" data-i="${i}" aria-label="마지막 그림"></canvas></div><p><small>처음 말 · ${esc(ch.p)}</small><b>${esc(lastOf(ch).g || ch.p)}</b>${lol[i] ? `<span class="lolc">ㅋ ${lol[i]}${best && lol[i] === best ? ' · 제일 웃김' : ''}</span>` : ''}</p><button class="pick" type="button" data-c="${i}" aria-label="${esc(ch.p)} 판 영상 만들기">영상</button></li>`).join('');
     show(`${topPlain(`결과 · ${N}판`)}<h1>다 봤다</h1><p class="lead">판마다 8초 세로 영상을 만들 수 있어요. 제일 웃긴 판을 올려 보세요.</p>
     <ul class="ends">${rows}</ul>
     ${isHost ? '<button class="btn" id="ag" type="button">같은 멤버로 한 판 더</button>' : '<p class="hint">방장이 한 판 더 누르면 바로 시작해요.</p>'}
@@ -879,7 +961,7 @@ function liveRoom(code) {
     });
   }
 
-  const R = { code, end() { ended = true; ivs.forEach(clearInterval); document.removeEventListener('visibilitychange', kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('beforeunload', bu); if (wl) wl.release().catch(() => {}); document.title = TITLE0; conn.close(); } };
+  const R = { code, live: () => isHost && (H.ph === 'play' || H.ph === 'show'), end() { ended = true; clearTimeout(hiT); const b = document.getElementById('rbn'); if (b) b.remove(); ivs.forEach(clearInterval); document.removeEventListener('visibilitychange', kick); document.removeEventListener('visibilitychange', wake); window.removeEventListener('beforeunload', bu); if (wl) wl.release().catch(() => {}); document.title = TITLE0; conn.close(); } };
   room = R;
   if (isHost) { if (!H.ps.some((p) => p.id === me)) H.ps.push({ id: me, n: myName() }); onState(view4()); }
   else render();
@@ -890,10 +972,12 @@ function liveRoom(code) {
 async function route() {
   const rm = location.hash.match(/^#r=(\d[a-z0-9]{6,12})$/);
   if (rm) { chain = null; liveRoom(rm[1]); return; }
+  /* 판 도중 방장이 뒤로 가기로 나가면 모두의 판이 멈춘다: 한 번 묻는다 */
+  if (room && room.live() && !confirm('지금 나가면 친구들 판이 멈춰요. 나갈까요?')) { location.hash = '#r=' + room.code; return; }
   leaveRoom();
   const m = location.hash.match(/^#g=([A-Za-z0-9_-]+)$/);
-  if (!m) { chain = null; trackOnce('home', 'x'); home(); return; }
-  try { chain = await unpack(m[1]); }
+  if (!m && !/^#[gr]=/.test(location.hash)) { chain = null; trackOnce('home', 'x'); home(); return; }
+  try { if (!m) throw new Error('cut'); chain = await unpack(m[1]); }
   catch (e) {
     track('link-broken');
     show(`${topPlain('')}<h1>링크가 깨졌어요</h1><p class="lead">${e.message === 'old' ? '이 브라우저가 너무 오래됐어요. 크롬이나 사파리 최신판으로 열어 주세요.' : '주소가 중간에 잘린 것 같아요. 보낸 사람에게 다시 받아 주세요.'}</p><a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>`);

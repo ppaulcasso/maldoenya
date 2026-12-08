@@ -6,7 +6,7 @@
 }
 [hidden]{display:none !important}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--f);letter-spacing:-.011em;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html,body{margin:0;overscroll-behavior-y:none;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--f);letter-spacing:-.011em;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body{min-height:100svh}
 main{max-width:460px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 20px max(36px,env(safe-area-inset-bottom))}
 p{margin:0}
@@ -30,15 +30,15 @@ h1{font-weight:900;font-size:clamp(32px,9vw,40px);line-height:1.1;letter-spacing
 .kick{font-weight:850;font-size:clamp(22px,6.3vw,26px);line-height:1.26;letter-spacing:-.042em;margin:0 0 16px;word-break:keep-all}
 .hint{font-size:13.5px;line-height:1.55;color:var(--mute);margin:10px 0 0;word-break:keep-all}
 .foot{font-size:12.5px;color:var(--mute);text-align:center;margin-top:36px;word-break:keep-all}
-.foot a{color:inherit;text-underline-offset:3px}
+.foot a{color:inherit;text-underline-offset:3px;display:inline-block;padding:12px 8px;margin:-12px 0}
 
 /* 버튼: 주 버튼은 검정 하나, 나머지는 테두리나 밑줄 글자 */
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:14px;background:var(--ink);color:#fff;font:650 17px/1.2 var(--f);letter-spacing:-.025em;font-variant-numeric:tabular-nums;cursor:pointer;margin:12px 0 0;text-decoration:none;padding:0 16px;text-align:center;transition:transform .12s cubic-bezier(.2,.8,.2,1),background-color .15s}
 .btn:active{transform:scale(.985)}
 .btn.ghost{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
 .btn:disabled{background:#e6e6e6;color:#525252;cursor:default;transform:none}
-.txt{display:block;margin:18px auto 0;background:none;border:0;padding:8px 4px;font:600 15px var(--f);letter-spacing:-.02em;color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;cursor:pointer}
-.mini{border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;font:600 13px var(--f);letter-spacing:-.02em;padding:0 12px;min-height:36px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.txt{display:block;margin:18px auto 0;background:none;border:0;padding:12px 8px;min-height:44px;font:600 15px/1.3 var(--f);letter-spacing:-.02em;color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;cursor:pointer}
+.mini{border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;font:600 13px var(--f);letter-spacing:-.02em;padding:0 12px;min-height:44px;color:var(--ink);cursor:pointer;white-space:nowrap}
 
 /* 짤 한 장: 캡션 + 그림 칸 + 워터마크 */
 .frame{position:relative;background:#fff;border:1px solid var(--line)}
@@ -69,14 +69,14 @@ canvas.th{display:block;width:100%;aspect-ratio:1;background:#fff}
 
 /* 입력 */
 label{display:block;font-weight:700;font-size:15px;letter-spacing:-.02em;margin:18px 0 8px}
-input[type=text]{width:100%;font:500 17px var(--f);letter-spacing:-.02em;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:#fff;color:var(--ink);margin:0;transition:border-color .15s}
+input[type=text]{width:100%;font:500 17px var(--f);letter-spacing:-.02em;padding:14px 16px;border:1px solid #9c9c9c;border-radius:12px;background:#fff;color:var(--ink);margin:0;transition:border-color .15s}
 input[type=text]:focus{border-color:var(--ink);outline:none}
-input::placeholder{color:#9a9a9a}
-.urlbox{font-size:13px !important;margin-top:10px !important}
+input::placeholder{color:#767676}
+.urlbox{font-size:16px !important;margin-top:10px !important}
 
 /* 그리기 */
 .lab{font-size:13px;font-weight:600;color:var(--mute);margin:6px 0 0}
-#lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lab{word-break:keep-all}
 .wordrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;margin:2px 0 10px}
 .word{font-weight:900;font-size:clamp(28px,9vw,40px);line-height:1.15;letter-spacing:-.05em;word-break:keep-all;flex:1}
 .picks{display:flex;gap:6px;flex-shrink:0}
@@ -86,7 +86,7 @@ input.wordin{font:900 28px/1.15 var(--f);letter-spacing:-.05em;padding:4px 10px;
 .bar{flex:1;height:3px;background:#ececec;overflow:hidden;border-radius:2px}
 .bar i{display:block;height:100%;background:#c4c4c4;width:100%;transition:background-color .2s}
 .timer.run .bar i{background:var(--ink)}
-.timer:not(.run) .secs{color:#9a9a9a}
+.timer:not(.run) .secs{color:#8a8a8a}
 .secs{font-weight:900;font-size:22px;line-height:1;letter-spacing:-.04em;width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
 .padwrap{width:min(100%,max(232px,calc(100svh - 296px)));margin:0 auto}
 canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:none;cursor:crosshair}
@@ -122,7 +122,7 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .more summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
 .more[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
-.chip{border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;padding:0 14px;font:600 14px var(--f);letter-spacing:-.02em;color:var(--ink);min-height:40px;cursor:pointer}
+.chip{border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;padding:0 14px;font:600 14px var(--f);letter-spacing:-.02em;color:var(--ink);min-height:44px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
 .storyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px;font-size:13.5px;color:var(--mute);word-break:keep-all}
 .warn{background:var(--soft);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55;margin:16px 0 0;word-break:keep-all}
@@ -143,7 +143,7 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .panel .badge{position:absolute;left:10px;top:10px}
 .panel .who{position:absolute;left:11px;bottom:8px;display:flex;gap:5px;align-items:baseline;font:600 12px/1 var(--f);color:var(--mute);letter-spacing:-.02em}
 .panel .who b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
-.pick{flex:none;border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;font:600 13px var(--f);letter-spacing:-.02em;min-height:40px;padding:0 14px;color:var(--ink);cursor:pointer;white-space:nowrap;margin-bottom:2px}
+.pick{flex:none;border:0;box-shadow:inset 0 0 0 1px var(--edge);border-radius:999px;background:#fff;font:600 13px var(--f);letter-spacing:-.02em;min-height:44px;padding:0 14px;color:var(--ink);cursor:pointer;white-space:nowrap;margin-bottom:2px}
 .pick[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
 
 @media (prefers-reduced-motion:reduce){
@@ -158,7 +158,7 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .ppl li{display:flex;align-items:baseline;gap:6px;min-height:40px;padding:10px 14px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--edge);font:700 15px/1.2 var(--f);letter-spacing:-.02em}
 .ppl li small{font-size:12px;font-weight:600;color:var(--mute)}
 .ppl li.me{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.ppl li.empty{color:#9a9a9a;font-weight:500;box-shadow:inset 0 0 0 1px var(--line);background:repeating-linear-gradient(-45deg,#fff 0 6px,#f7f7f7 6px 12px)}
+.ppl li.empty{color:var(--mute);font-weight:500;box-shadow:inset 0 0 0 1px var(--line);background:repeating-linear-gradient(-45deg,#fff 0 6px,#f7f7f7 6px 12px)}
 .ppl li.on{background:var(--ink);color:#fff;box-shadow:none}
 .livebar{position:sticky;bottom:0;background:linear-gradient(rgba(255,255,255,0),#fff 22%);padding:22px 0 calc(12px + env(safe-area-inset-bottom));margin-top:8px}
 .livebar .btn{margin:0}
@@ -193,3 +193,18 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .btn .bs{margin-left:8px;opacity:.55;font-variant-numeric:tabular-nums}.btn .bs::after{content:"초"}
 .refth{width:64px;flex:none}
 @media (max-height:760px){.hero .frame{aspect-ratio:16/9}.hero figcaption span{margin-bottom:10px}}
+/* 폰을 눕히면 그림 칸이 손톱만 해진다: 세로로 돌려 달라고만 말한다 */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){body::after{content:"폰을 세로로 돌려 주세요";position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#fff;font-family:var(--f);font-weight:800;font-size:20px;line-height:1.4;letter-spacing:-.03em;color:#111}}
+
+/* 긴 말(띄어쓰기 없는 ㅋㅋㅋ… 같은)은 칸 안에서 접는다 */
+h1,.word,.title b,.gut b,.ends b,.kick{overflow-wrap:anywhere}
+/* 누르는 것들: 길게 눌러도 글자 선택·돋보기가 안 뜨고, 연타해도 확대되지 않게 */
+.padwrap,.tools,.lolb,.btn,.chip,.pick,.mini,.tool{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.tool:not([aria-pressed=true]):active,.chip:not([aria-pressed=true]):active,.pick:not([aria-pressed=true]):active,.mini:active,.btn.ghost:not(:disabled):active{background:#ededed}
+[tabindex="-1"]:focus{outline:none}
+.err{font-size:13.5px;font-weight:600;color:var(--ink);margin:8px 0 0}
+.err:empty{display:none}
+@media (max-width:359px){.picks .mini{padding:0 9px}.picks{gap:4px}}
+/* 방장 연결 띠: 상태 줄이 없는 그리기·맞히기 화면 위에 */
+.rbn{position:fixed;left:12px;right:12px;top:max(8px,env(safe-area-inset-top));z-index:20;background:var(--ink);color:#fff;font:600 13.5px/1.45 var(--f);letter-spacing:-.015em;padding:10px 14px;border-radius:12px;text-align:center;word-break:keep-all}
+.rbn a{color:#fff;font-weight:800;margin-left:6px}
