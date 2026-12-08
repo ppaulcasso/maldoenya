@@ -49,8 +49,7 @@ canvas.th{display:block;width:100%;aspect-ratio:1;background:#fff}
 
 /* 첫 화면 */
 .hero{margin:0 0 22px}
-.hero figcaption b{display:block;font-weight:900;font-size:clamp(27px,7.6vw,32px);line-height:1.14;letter-spacing:-.05em}
-.hero figcaption span{display:block;font-size:13px;font-weight:500;color:var(--mute);margin:5px 0 12px}
+.hero figcaption b{display:block;margin-bottom:14px;font-weight:900;font-size:clamp(27px,7.6vw,32px);line-height:1.14;letter-spacing:-.05em}
 .hero .frame{aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden}
 .doodle{height:86%;width:auto;display:block}
 .doodle path{fill:none;stroke:var(--ink);stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ink .42s cubic-bezier(.4,.1,.3,1) forwards;animation-delay:calc(var(--i) * .12s + .25s)}
@@ -201,7 +200,7 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 @media (prefers-reduced-motion:reduce){.lol{animation:fade 1.6s ease-out forwards}}
 .btn .bs{margin-left:8px;opacity:.55;font-variant-numeric:tabular-nums}.btn .bs::after{content:"초"}
 .refth{width:64px;flex:none}
-@media (max-height:760px){.hero .frame{aspect-ratio:16/9}.hero figcaption span{margin-bottom:10px}}
+@media (max-height:760px){.hero .frame{aspect-ratio:16/9}}
 /* 폰을 눕히면 그림 칸이 손톱만 해진다: 세로로 돌려 달라고만 말한다 */
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){body::after{content:"폰을 세로로 돌려 주세요";position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#fff;font-family:var(--f);font-weight:800;font-size:20px;line-height:1.4;letter-spacing:-.03em;color:#111}}
 
@@ -233,3 +232,6 @@ h1,.word,.title b,.gut b,.ends b,.kick{overflow-wrap:anywhere}
 #after .title b{animation:pop .46s cubic-bezier(.16,1,.3,1) .1s both}
 @keyframes pop{from{opacity:0;transform:scale(.94)}}
 @media (prefers-reduced-motion:reduce){.rv .step .gut b,.rv .step .panel,.punch b,#after .title b,.cd.tick{animation:none}.padhint{transition:none}}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.mine .lead{margin:0;font-size:15px}
+.rcv+.vh+input,.rcv+.gtimer+.vh+input{margin-top:16px}
