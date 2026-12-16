@@ -28,3 +28,21 @@ node tests/run.mjs --url=https://ppaulcasso.github.io/maldoenya   # 공개 사�
 ## 측정
 
 익명 이벤트 이름만 GoatCounter로 보낸다. `app.js` 맨 위 `GOATCOUNTER`가 비어 있으면 아무것도 보내지 않는다. 이벤트, 계산식, 버릴 기준은 [docs/지표.md](docs/지표.md)에 있다. 수요와 비교 제품 조사는 [docs/리서치.md](docs/리서치.md).
+
+## 빌려 쓴 오픈소스 (vendor/)
+
+| 파일 | 무엇 | 라이선스 |
+|---|---|---|
+| `vendor/perfect-freehand.js` | 손그림 선 윤곽 만들기. [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 | MIT (`vendor/perfect-freehand.LICENSE`) |
+| `vendor/mediabunny-mp4.mjs` | 영상을 MP4로 묶기. [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 중 MP4 쓰기에 필요한 부분만 | MPL-2.0 (`vendor/mediabunny.LICENSE`) |
+
+둘 다 원본을 고치지 않고 esbuild로 묶기만 했다. 다시 만들려면 빈 폴더에서 `npm install perfect-freehand mediabunny esbuild` 후:
+
+```bash
+echo "export { getStroke } from 'perfect-freehand';" > pf.js
+npx esbuild pf.js --bundle --minify --format=iife --global-name=PF --target=es2019 --outfile=vendor/perfect-freehand.js
+echo "export { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } from 'mediabunny';" > mb.js
+npx esbuild mb.js --bundle --minify --format=esm --target=es2020 --outfile=vendor/mediabunny-mp4.mjs
+```
+
+손그림 선은 첫 화면에서 받고(5KB), MP4 묶기는 영상을 만들 때만 받는다(압축 56KB). 못 받으면 예전 직선과 화면 녹화로 돌아간다.

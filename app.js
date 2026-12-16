@@ -107,14 +107,30 @@ const HOME = location.origin + location.pathname, SHORT = HOME.replace(/^https?:
 
 /* ---------- 그림 ---------- */
 const npts = (st) => st.reduce((a, s) => a + s.pts.length / 2, 0);
+/* 손그림 선(perfect-freehand): 점을 직선으로 잇지 않고 윤곽을 만든다. 천천히 그은 곳은 굵고 빠르게 그은 곳은 가늘어 마커로 그린 맛이 난다.
+   보내는 그림 자료(점 목록)는 그대로다. 윤곽은 그릴 때만 만들고, 획마다 기억해 둔다. 라이브러리를 못 받았으면 예전 직선으로. */
+const inkCache = new WeakMap();
+function inkPath(s, m, n) {
+  const c = inkCache.get(s); if (c && c.m === m) return c.p;
+  const pts = []; for (let i = 0; i < m; i++) pts.push([s.pts[2 * i], s.pts[2 * i + 1]]);
+  const o = window.PF.getStroke(pts, { size: s.w ? 11 : 6, thinning: 0.35, smoothing: 0.5, streamline: 0.3, simulatePressure: true, last: m === n });
+  const p = new Path2D();
+  if (o.length > 2) {
+    p.moveTo((o[0][0] + o[1][0]) / 2, (o[0][1] + o[1][1]) / 2);
+    for (let i = 1; i < o.length; i++) { const q = o[(i + 1) % o.length]; p.quadraticCurveTo(o[i][0], o[i][1], (o[i][0] + q[0]) / 2, (o[i][1] + q[1]) / 2); }
+    p.closePath();
+  }
+  inkCache.set(s, { m, p }); return p;
+}
 function paint(ctx, strokes, x, y, size, upto = Infinity) {
-  const k = size / SZ; let left = upto;
+  const k = size / SZ, pf = !!(window.PF && window.Path2D); let left = upto;
   ctx.save(); ctx.strokeStyle = ctx.fillStyle = '#0a0a0a'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const s of strokes) {
     if (left <= 0) break;
     const n = s.pts.length / 2, m = Math.min(n, Math.ceil(left)); left -= n;
     ctx.lineWidth = (s.w ? 9 : 4.4) * k;
     if (n === 1) { ctx.beginPath(); ctx.arc(x + s.pts[0] * k, y + s.pts[1] * k, ctx.lineWidth / 2, 0, 7); ctx.fill(); continue; }
+    if (pf && m > 1) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.fill(inkPath(s, m, n)); ctx.restore(); continue; }
     ctx.beginPath(); ctx.moveTo(x + s.pts[0] * k, y + s.pts[1] * k);
     for (let i = 1; i < m; i++) ctx.lineTo(x + s.pts[2 * i] * k, y + s.pts[2 * i + 1] * k);
     ctx.stroke();
@@ -637,7 +653,47 @@ function scene(c, j, tpl) {
   return render;
 }
 
+/* 영상 만들기.
+   되는 브라우저에선 화면을 한 장씩 그려 바로 MP4(H.264)로 묶는다(WebCodecs + Mediabunny): 8초를 실제로 기다리지 않고, 늘 mp4가 나온다.
+   안 되면(인코더 없음, 받기 실패, 중간 오류, 25초 넘게 걸림) 예전처럼 화면을 실제로 녹화한다(recordLive). */
+const FPS = 30;
+async function recordFast(render, prog, stale) {
+  if (!window.VideoEncoder || TEST && Q.get('live')) return null;
+  const mb = await import(new URL('vendor/mediabunny-mp4.mjs?v=30', HOME).href);
+  if (!(await mb.canEncodeVideo('avc', { width: 720, height: 1280, bitrate: 5e6 }))) return null;
+  if (document.fonts) await document.fonts.ready;
+  if (render.fonts) await render.fonts;
+  const cv = document.createElement('canvas'); cv.width = 720; cv.height = 1280;
+  const ctx = cv.getContext('2d'), n = Math.round((T + 700) / 1000 * FPS);
+  const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+  const src = new mb.CanvasSource(cv, { codec: 'avc', bitrate: 5e6, keyFrameInterval: 1 });
+  out.addVideoTrack(src, { frameRate: FPS });
+  await out.start();
+  for (let i = 0; i < n; i++) {
+    if (stale()) { try { await out.cancel(); } catch {} throw new Error('aborted'); }
+    render(ctx, Math.min(i * 1000 / FPS, T - 1));
+    await src.add(i / FPS, 1 / FPS);
+    if (i % 6 === 5) { prog(i / n); await new Promise((r) => setTimeout(r)); }
+  }
+  await out.finalize();
+  if (!out.target.buffer || !out.target.buffer.byteLength) throw new Error('empty');
+  return new Blob([out.target.buffer], { type: 'video/mp4' });
+}
 async function record(render, prog, stale = () => false) {
+  let dead = false, timer;
+  try {
+    const fast = recordFast(render, prog, () => dead || stale());
+    fast.catch(() => {});
+    const blob = await Promise.race([fast, new Promise((r) => { timer = setTimeout(() => r('slow'), 25000); })]);
+    if (blob && blob !== 'slow') { track('video-fast'); return blob; }
+    dead = true;
+  } catch (e) { dead = true; if (e.message === 'aborted') throw e; }
+  finally { clearTimeout(timer); }
+  if (stale()) throw new Error('aborted');
+  track('video-live');
+  return recordLive(render, prog, stale);
+}
+async function recordLive(render, prog, stale = () => false) {
   const cv = document.createElement('canvas'); cv.width = 720; cv.height = 1280;
   const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime || !cv.captureStream) throw new Error('unsupported');
