@@ -52,13 +52,13 @@ const click = (sel) => q(sel).click();
 /* 첫 화면엔 이름 줄이 없다(2026-12-16): 그땐 기기에 바로 적는다 */
 const rename = (name) => { if (!name) return; if (q('#nmc')) { click('#nmc'); set('#nm', name); } else { W().localStorage.setItem('name', name); W().localStorage.setItem('autoName', ''); } };
 async function firstTurn(name = '하나', word = '개미핥기') {
-  rename(name); click('#go'); await until(() => q('#pad'));
+  rename(name); W().__mdy.relay(); await until(() => q('#pad'));
   if (word) { click('#own'); set('#cw', word); }
   drawOn(scribble()); click('#fin');
   await until(() => q('#cp'), 5000, '넘기기 화면');
   if (word) assert(W().__mdy.chain.p === word, '직접 쓴 제시어가 안 들어감: ' + W().__mdy.chain.p);
 }
-async function asReceiver() { W().sessionStorage.removeItem('mine'); W().localStorage.removeItem('turns'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
+async function asReceiver() { W().sessionStorage.removeItem('mine'); W().localStorage.removeItem('turns'); W().localStorage.removeItem('quiz'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs'), 5000, '받는 화면'); }
 async function nextTurn(name, guess) {
   await asReceiver(); rename(name); set('#gs', guess); click('#go');
   await until(() => q('#pad')); drawOn(scribble()); click('#fin');
@@ -129,7 +129,7 @@ test('이름 안 적어도 참여, 빈 추측은 막힘, 엔터로 넘어감', a
 });
 
 test('제시어 바꾸기는 첫 획 전까지만, 타이머는 첫 획부터', async () => {
-  await load(); click('#go'); await until(() => q('#pad'));
+  await load(); click('#solo'); await until(() => q('#pad'));
   const seen = new Set([q('#wd').textContent]); for (let i = 0; i < 6; i++) { click('#re'); seen.add(q('#wd').textContent); }
   assert(seen.size > 1, '"다른 단어"가 단어를 안 바꿈');
   await wait(W().__mdy.SEC * 1000 + 400); assert(q('#pad') && q('#ts').textContent === String(W().__mdy.SEC), '첫 획 전에 타이머가 돎');
@@ -189,7 +189,7 @@ test('내 링크를 다시 누르면 넘기기 화면, 이미 그린 판은 넘�
 });
 
 test('시간이 다 되면 자동으로 넘김', async () => {
-  await load(); click('#go');
+  await load(); click('#solo');
   await until(() => q('#pad')); drawOn(scribble(1)); const t0 = performance.now();
   await until(() => q('#cp'), 6000, '자동 넘김');
   return `${W().__mdy.SEC}초 설정에서 ${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 넘어감`;
@@ -254,7 +254,7 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
   for (const [w, h] of [[320, 568], [375, 560], [414, 896]]) {
     await load('', w, h); assert(!overflow(), `${w}px 첫 화면 넘침`);
     rename('폭' + w); assert(!overflow(), `${w}px 이름 바꾸기 넘침`);
-    click('#go'); await until(() => q('#pad')); await wait(100);
+    click('#solo'); await until(() => q('#pad')); await wait(100);
     for (let i = 0; i < 25; i++) {
       click('#re'); await D().fonts.ready;
       const el = q('#wd'), info = () => `${el.textContent} ${W().getComputedStyle(el).fontSize} 높이 ${Math.round(el.getBoundingClientRect().height)}`;
@@ -267,9 +267,69 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
     const tools = qa('.tool').map((b) => b.getBoundingClientRect().height); assert(Math.max(...tools) < 60, `${w}px 도구 버튼 글자가 두 줄`);
     drawOn(scribble(3)); click('#fin'); await until(() => q('#cp')); assert(!overflow(), `${w}px 넘기기 화면 넘침`);
     await asReceiver(); assert(!overflow(), `${w}px 받는 화면 넘침`);
+    set('#gs', '아주아주긴답을적어보는중ㅋㅋㅋ'); click('#go'); await until(() => q('.punch.qz')); assert(!overflow(), `${w}px 정답 화면 넘침`);
+    const mk = q('#mk').getBoundingClientRect().bottom; assert(mk <= h + 1, `${w}×${h}에서 "나도 하나 내기"가 화면 밖(${Math.round(mk)}px)`);
     out.push(`${w}×${h}`);
   }
   return out.join(', ') + ' 통과';
+});
+
+test('그림 문제: 혼자 그려 묻기 → 맞히기 → 정답 → 답장이 낸 사람 화면에 쌓임', async () => {
+  await load(); assert(q('#solo'), '첫 화면에 혼자 묻기 없음');
+  click('#solo'); await until(() => q('#pad'));
+  assert(q('#fin').disabled, '한 획도 없는데 "다 그렸어"가 눌림');
+  click('#own'); set('#cw', '벼락치기'); drawOn(scribble(1)); click('#clr'); assert(q('#fin').disabled, '다 지웠는데 "다 그렸어"가 눌림');
+  drawOn(scribble()); assert(!q('#fin').disabled, '그렸는데 "다 그렸어"가 안 눌림'); click('#fin');
+  await until(() => q('#cp'), 5000, '내 문제 화면');
+  const code = W().location.hash.slice(3); assert(W().location.hash.startsWith('#q='), '주소가 그림 문제가 아님');
+  const m = W().__mdy, qz = await m.unpackQ(code); assert(qz.p === '벼락치기' && qz.strokes.length === 12, '문제 압축 왕복이 틀림');
+  const len = (location.origin + '/maldoenya/q/#q=' + code).length; assert(len < 900, `그림 문제 링크가 너무 김(${len}자)`);
+  const mine = W().localStorage.getItem('quiz');
+  W().localStorage.removeItem('quiz'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs') && q('#qv'), 3000, '받은 문제 화면');
+  assert(q('.kick').textContent.includes('20초'), '받은 화면 첫 줄이 이상함');
+  click('#go'); assert(q('#gs-err') && q('#gs-err').textContent, '빈칸인데 정답이 열림');
+  set('#gs', '번개 맞은 사람'); click('#go'); await until(() => q('.punch.qz'), 2000, '정답 화면');
+  assert(q('.punch.qz b').textContent === '벼락치기', '정답이 안 보임');
+  assert(q('#mk') && !q('#mk').className.includes('ghost') && q('#rp'), '"나도 하나 내기"·"답 알려 주기"가 없음');
+  W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await wait(300); assert(q('.punch.qz') && !q('#gs'), '이미 답한 문제를 또 맞히라고 함');
+  W().localStorage.setItem('quiz', mine);
+  const a = await m.packA({ i: qz.i, g: '번개 맞은 사람', n: '둘', p: '벼락치기' });
+  W().location.hash = '#a=' + a; await until(() => q('.said li'), 3000, '답이 쌓인 내 문제 화면');
+  assert(q('.said li').textContent.includes('번개 맞은 사람') && q('.said li').textContent.includes('둘'), '답장이 안 쌓임');
+  assert(W().location.hash === '#q=' + code, '답장을 연 뒤 주소가 내 문제로 안 돌아감');
+  W().location.hash = '#a=' + a; await wait(400); assert(qa('.said li').length === 1, '같은 답장을 두 번 셈');
+  W().localStorage.removeItem('quiz'); W().location.hash = '#a=' + a; await until(() => q('#mk') && q('.kick').textContent.includes('답장'), 3000, '남의 답장 화면');
+  assert(!D().body.textContent.includes('벼락치기'), '안 맞힌 친구에게 남의 답장이 정답을 보여 줌');
+  W().localStorage.setItem('quiz', mine); W().location.hash = '#q=' + code; await until(() => q('#more'), 3000, '내 문제로 돌아옴');
+  click('#more'); await until(() => q('#pad'), 2000, '하나 더 그리기');
+  return `링크 ${len}자, 답장 링크 ${('#a=' + a).length}자`;
+});
+
+test('결과 링크로 본 친구는 바로 혼자 그려 묻기', async () => {
+  await load(); await firstTurn(); await nextTurn('둘', '두번째'); await nextTurn('셋', '세번째');
+  click('#end'); await until(() => q('.title'));
+  W().sessionStorage.clear(); W().localStorage.removeItem('seen'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#fall'), 3000, '링크로 본 화면');
+  click('#fall'); await wait(50); click('#new'); await until(() => q('#pad'), 2000, '그리기 화면');
+  return '나도 하나 그려서 물어보기 → 그리기';
+});
+
+test('말이 꺾인 곳 고르기', async () => {
+  await load(); const t = W().__mdy.twistAt;
+  assert(t(['벼락치기', '벼락 치기', '번개', '번개']) === 2, '띄어쓰기만 다른 말을 꺾임으로 봄');
+  assert(t(['눈사람', '눈사람', '눈사람']) === 1, '안 꺾인 판에서 1이 아님');
+  assert(t(['닭살', '뭔지 모르겠음', '닭살', '치킨']) === 3, '"뭔지 모르겠음"을 꺾임으로 봄');
+  assert(t(['곰탕', '곰탕ㅋㅋ', '목욕하는 곰']) === 2, 'ㅋㅋ만 붙은 말을 꺾임으로 봄');
+  return '4가지 맞음';
+});
+
+test('3~5명 방: 바퀴마다 모두 한 판씩, 처음 그린 사람에겐 안 돌아감', async () => {
+  await load(); const m = W().__mdy;
+  for (const N of [3, 4, 5]) for (let r = 0; r < 6; r++) {
+    const got = new Set(); for (let c = 0; c < N; c++) { const p = (c + m.offOf(m.rot[N], r)) % N; got.add(p); if (r) assert(p !== c, `${N}명 ${r + 1}바퀴에 처음 그린 사람이 자기 판을 받음`); }
+    assert(got.size === N, `${N}명 ${r + 1}바퀴에 판을 두 개 받는 사람이 있음`);
+  }
+  for (let r = 0; r < 8; r++) assert(m.offOf(null, r) === r, '옛 진행 폰과 순서가 다름');
+  return '3·4·5명 6바퀴 확인';
 });
 
 test('결과가 열리면 영상이 저절로 준비됨', async () => {

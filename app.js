@@ -8,13 +8,13 @@ const GOATCOUNTER = '';
 const KAKAO_KEY = '';
 const Q = new URLSearchParams(location.search), TEST = Q.has('test');
 const MAX = 8, SEC = (TEST && +Q.get('sec')) || 20, MIN_END = 3, T = 8000, SZ = 255;
-/* 반전이 나오는 제시어: 글자 그대로 그리면 다른 그림이 되는 말(관용구, 쪼개 읽히는 낱말, 줄임말). 이쪽이 먼저 나온다. */
-const TWIST = ['개미핥기','바다코끼리','우산꽂이','닭살','붕어빵','오리발','문어발','거북목','불닭','등골 브레이커','고구마','사이다','철벽','멘붕','손절','꿀팁','눈치싸움','수능 찍기','김칫국 마시다','옆구리 시리다','귀 빠진 날',
-  '발등에 불','손이 크다','눈이 높다','귀가 얇다','입이 짧다','간이 크다','발이 넓다','배가 아프다','머리를 굴리다','국수 먹다','손을 씻다','바가지 쓰다','비행기 태우다','파리 날리다','코가 납작','얼굴이 두껍다','입이 무겁다','눈에 콩깍지','귀에 못 박히다','손에 땀을 쥐다','배꼽 빠지다','이를 갈다','발목 잡다','깨가 쏟아지다','바람 맞다','뒷북 치다','콧대가 높다','엉덩이가 무겁다','목 빠지게 기다리다','간 떨어질 뻔','입만 살다','뒤통수 치다','골 때리다','어깨가 무겁다','눈에 밟히다','두 손 두 발 다 들다','무릎을 치다','허리띠 졸라매다','찬물 끼얹다','국물도 없다','손발이 맞다','입에 거미줄','고래고래',
-  '그림의 떡','우물 안 개구리','식은 죽 먹기','도토리 키 재기','소 귀에 경 읽기','새우 등 터지다','발 없는 말','엎질러진 물','하늘의 별 따기','배가 산으로 간다','쥐구멍'];
-/* 계절 단어는 가끔만 나온다. 그대로 그리면 그대로 맞혀서 반전이 잘 안 나온다. */
-const SEASON = ['눈사람','군고구마','호떡','고드름','썰매','털모자','롱패딩','가채점','방학 첫날'];
-const WORDS = [...TWIST, ...SEASON];
+/* 반전이 나오는 제시어: 글자 그대로 그리면 다른 그림이 되는 말(관용구, 쪼개 읽히는 낱말, 줄임말). 이쪽이 먼저 나온다.
+   2026-12-17: 한눈에 정답인 물건(붕어빵·사이다 등)과 그릴 모양이 없는 말을 빼고, 쪼개 읽히는 말과 수능 뒤 학생 말을 넣었다. */
+const TWIST = ['개미핥기','바다코끼리','닭살','거북목','수능 찍기','김칫국 마시다','옆구리 시리다','귀가 얇다','입이 짧다','발이 넓다','배가 아프다','머리를 굴리다','바가지 쓰다','비행기 태우다','코가 납작','얼굴이 두껍다','입이 무겁다','귀에 못 박히다','손에 땀을 쥐다','배꼽 빠지다','이를 갈다','발목 잡다','바람 맞다','뒷북 치다','엉덩이가 무겁다','목 빠지게 기다리다','간 떨어질 뻔','입만 살다','뒤통수 치다','골 때리다','어깨가 무겁다','눈에 밟히다','두 손 두 발 다 들다','무릎을 치다','허리띠 졸라매다','찬물 끼얹다','국물도 없다','입에 거미줄','고래고래','도토리 키 재기','소 귀에 경 읽기','새우 등 터지다','발 없는 말','엎질러진 물','배가 산으로 간다',
+  '벼락치기','새치기','발연기','말싸움','말꼬리 잡기','말실수','말이 씨가 된다','소개팅','사과하기','밤새기','다리에 쥐 나다','곰탕','칼국수','갈매기살','총각김치','야자 째기','물수능','불수능','개꿀','킹받네','열받네','눈 깜짝할 새','떡실신','파김치 되다','오리발 내밀기','닭 쫓던 개','멍 때리기','똥손','읽씹','잠수 타다','배꼽시계','김빠지다','뼈 때리다'];
+/* 장면 제시어는 가끔만 나온다. 요소가 둘셋이라 20초에 다 못 담고, 빠진 만큼 말이 바뀐다. */
+const SCENE = ['수능 끝난 날 교문','지각 3초 전','급식 먹으러 전력 질주','엄마 몰래 치킨','라면 먹고 부은 얼굴','알람 다섯 개 끄기','버스 놓친 뒷모습','이불 밖은 위험해','누워서 폰 얼굴에 떨굼','얼죽아','롱패딩 입은 펭귄','눈사람이랑 셀카','붕어빵 꼬리부터 먹기','고양이가 시험지 먹음','아이스크림 먹는 눈사람'];
+const WORDS = [...TWIST, ...SCENE];
 const FONT = (w) => (s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 const HEAVY = FONT(900), BOLD = FONT(700), MED = FONT(600);
 
@@ -22,6 +22,8 @@ const app = document.getElementById('app');
 const $ = (s) => app.querySelector(s);
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* '로/으로': 받침 없거나 ㄹ 받침이면 '로' */
+const ro = (w) => { w = String(w); const c = w.charCodeAt(w.length - 1), k = (c - 0xac00) % 28; return w + (c >= 0xac00 && c <= 0xd7a3 && k && k !== 8 ? '으로' : '로'); };
 const jo = (w, a, b) => { w = String(w); const c = w.charCodeAt(w.length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b); };
 const store = {
   get(k, d = '') { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -74,7 +76,7 @@ function simp(pts, eps = 0.9) {
   }
   const o = []; for (let i = 0; i < n; i++) if (keep[i]) o.push(pts[2 * i], pts[2 * i + 1]); return o;
 }
-const encS = (strokes) => strokes.map((s0) => { const s = { w: s0.w, pts: simp(s0.pts) }; const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
+const encS = (strokes, eps) => strokes.map((s0) => { const s = { w: s0.w, pts: simp(s0.pts, eps) }; const a = [s.w]; let px = 0, py = 0; for (let i = 0; i < s.pts.length; i += 2) { a.push(s.pts[i] - px, s.pts[i + 1] - py); px = s.pts[i]; py = s.pts[i + 1]; } return a; });
 const decS = (arr) => (Array.isArray(arr) ? arr : []).filter(Array.isArray).map((a) => { const pts = []; let x = 0, y = 0; for (let i = 1; i + 1 < a.length; i += 2) { x += a[i] | 0; y += a[i + 1] | 0; pts.push(cl(x, 0, SZ), cl(y, 0, SZ)); } return { w: a[0] ? 1 : 0, pts }; }).filter((s) => s.pts.length);
 async function pack(c) {
   const json = JSON.stringify({ v: 1, p: c.p, e: c.e ? 1 : 0, s: c.s | 0, t: c.t.map((x) => ({ n: x.n, g: x.g, m: x.m | 0, s: encS(x.strokes) })) });
@@ -90,6 +92,36 @@ async function unpack(code) {
   return { p: o.p.slice(0, 20), e: !!o.e, s: +o.s || 0, t: o.t.slice(0, MAX).map((x) => ({ n: String(x.n || '익명').slice(0, 10), g: String(x.g || '').slice(0, 20), m: +x.m || 0, strokes: decS(x.s) })) };
 }
 const linkOf = (code) => location.href.split('#')[0] + '#g=' + code;
+/* 그림 문제(#q=): 그림 한 장 + 정답 + 낸 사람. 인스타 DM 글자 한도에 들어가게 선을 조금 더 줄인다. 답장(#a=)은 낸 사람에게 돌려주는 한 줄. */
+async function enc(o) { const raw = new TextEncoder().encode(JSON.stringify(o)); return window.CompressionStream ? 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))) : 'j' + b64u(raw); }
+async function dec(code) { let u8 = unb64u(code.slice(1)); if (code[0] === 'z') { if (!window.DecompressionStream) throw new Error('old'); u8 = await pipe(u8, new DecompressionStream('deflate-raw')); } return JSON.parse(new TextDecoder().decode(u8)); }
+const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+const packQ = (q) => enc({ v: 1, i: q.i, p: q.p, n: q.n || '', o: q.o || '', s: encS(q.strokes, 1.3) });
+async function unpackQ(code) {
+  const o = await dec(code);
+  if (!o || typeof o.i !== 'string' || typeof o.p !== 'string' || !o.p.trim()) throw new Error('bad');
+  const strokes = decS(o.s); if (!strokes.length) throw new Error('bad');
+  return { i: str(o.i, 8), p: str(o.p, 20), n: str(o.n, 10), o: str(o.o, 20), strokes };
+}
+const packA = (a) => enc({ v: 1, i: a.i, g: a.g, n: a.n, p: a.p, r: a.r });
+async function unpackA(code) {
+  const o = await dec(code);
+  if (!o || typeof o.i !== 'string' || typeof o.g !== 'string' || !o.g.trim()) throw new Error('bad');
+  return { i: str(o.i, 8), g: str(o.g, 20), n: str(o.n, 10) || '친구', p: str(o.p, 20), r: str(o.r, 8) };
+}
+/* 낸 문제(mine)와 받은 문제에 적은 답(g)을 기기에 기억한다. 답장이 오면 낸 문제 밑에 쌓인다. */
+const quiz = {
+  all() { try { return JSON.parse(store.get('quiz') || '{}') || {}; } catch { return {}; } },
+  get(i) { const v = quiz.all()[i]; return v && typeof v === 'object' ? v : null; },
+  put(i, v) {
+    const a = quiz.all(); a[i] = { ...(a[i] || {}), ...v };
+    const ks = Object.keys(a).filter((k) => k !== i).sort((x, y) => (a[x].mine ? 1 : 0) - (a[y].mine ? 1 : 0) || (a[x].at || 0) - (a[y].at || 0));
+    while (Object.keys(a).length > 60 && ks.length) delete a[ks.shift()];
+    try { store.set('quiz', JSON.stringify(a)); } catch {}
+  },
+  /* 내가 낸 문제로 처음 한 번만 적는다(다시 복사해도 모인 답이 안 지워지게) */
+  mine(i, c, p) { if (!(quiz.get(i) || {}).mine) quiz.put(i, { mine: 1, c, p, at: Date.now(), ans: [] }); },
+};
 /* 내가 그린 판을 기억한다(카톡 창을 닫아도 남게 localStorage). 판 열쇠 = 제시어|시작 시각|첫 사람.
    내 링크를 다시 누르면 넘기기 화면, 이미 그린 판이 다시 오면 "다른 친구한테 넘겨 줘". */
 const fpOf = (c) => `${c.p}|${c.s}|${c.t[0] ? c.t[0].n : ''}`;
@@ -103,7 +135,18 @@ const seen = {
   has(c) { try { return (JSON.parse(store.get('seen') || '[]') || []).includes(seenKey(c)); } catch { return false; } },
   add(c) { let a = []; try { a = JSON.parse(store.get('seen') || '[]') || []; } catch {} a = [...a.filter((x) => x !== seenKey(c)), seenKey(c)].slice(-40); store.set('seen', JSON.stringify(a)); },
 };
-const HOME = location.origin + location.pathname, SHORT = HOME.replace(/^https?:\/\//, '').replace(/\/(index\.html)?$/, '');
+/* 그림 문제 링크는 q/ 폴더로 보낸다(미리보기가 '이거 뭐로 보여?'). 그 페이지에서도 처음 화면은 바깥 폴더. */
+const HOME = (location.origin + location.pathname).replace(/q\/(index\.html)?$/, ''), BASE = HOME.replace(/[^/]*$/, ''), SHORT = BASE.replace(/^https?:\/\//, '').replace(/\/$/, '');
+/* 답장은 첫 화면 주소로: 단톡방에 올라가도 미리보기가 '눌러서 맞혀 봐'가 아니게 */
+const QLINK = (c) => BASE + 'q/#q=' + c, ALINK = (c) => BASE + '#a=' + c;
+/* 이름을 안 정한 사람(저절로 붙은 동물 이름)은 링크에 이름을 싣지 않는다 */
+const sayName = () => (store.get('autoName') ? '' : myName());
+/* 말이 처음 꺾인 곳: 앞 말과 다르게 읽은 첫 장('뭔지 모르겠음'으로 따라 그린 장은 빼고). 없으면 1. */
+const UNK = '뭔지 모르겠음';
+const nrm = (s) => String(s || '').replace(/[\s.,!?~ㅋㅎ]/g, '').toLowerCase();
+const wordAt = (W, i) => { while (i > 0 && (!W[i] || W[i] === UNK)) i--; return W[i] || W[0]; };
+const twistAt = (W) => { for (let i = 1; i < W.length; i++) if (W[i] && W[i] !== UNK && nrm(W[i]) !== nrm(wordAt(W, i - 1))) return i; return W.length > 1 ? 1 : 0; };
+const turned = (W, i) => i > 0 && !!W[i] && W[i] !== UNK && nrm(W[i]) !== nrm(wordAt(W, i - 1));
 
 /* ---------- 그림 ---------- */
 const npts = (st) => st.reduce((a, s) => a + s.pts.length / 2, 0);
@@ -216,9 +259,9 @@ function bindName() {
 let recent = [];
 function rndWord() {
   const fresh = (list) => list.filter((x) => !recent.includes(x));
-  let from = fresh(Math.random() < 0.85 ? TWIST : SEASON); if (!from.length) from = fresh(TWIST);
+  let from = fresh(Math.random() < 0.85 ? TWIST : SCENE); if (!from.length) from = fresh(TWIST);
   const w = from[Math.floor(Math.random() * from.length)];
-  recent = [w, ...recent].slice(0, 15); return w;
+  recent = [w, ...recent].slice(0, 40); return w;
 }
 /* 긴 제시어는 한 줄에 들어가게 글자를 줄인다(최소 18px). */
 function fitWord(el) {
@@ -250,7 +293,7 @@ function home() {
   </figure>
   <p class="lead">옆 사람 그림만 보고 이어 그리는 단톡방 게임. 로그인 없이 ${LIVE_MIN}~${MAX}명.</p>
   <button class="btn" id="live" type="button">친구들이랑 지금 하기</button>
-  <button class="txt" id="go" type="button">한 명씩 링크로 넘기기</button>`, () => { loadKakao(); $('#go').onclick = start; $('#live').onclick = newRoom; });
+  <button class="txt" id="solo" type="button">혼자 그려서 친구한테 물어보기</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
 }
 
 function start() {
@@ -288,7 +331,7 @@ function draw(word, done, pickable, lim, lab, ref) {
   <div class="timer">${lim ? '' : '<small class="tw" id="tw">첫 획부터</small>'}<div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
   <div class="padwrap frame"><canvas class="pad" id="pad" aria-label="${esc(word)} 그리는 그림판"></canvas><p class="padhint" id="lab">${esc(lab || '말 그대로 그려도 돼요\n글씨만 빼고')}</p></div>
   <div class="tools"><button class="tool" id="undo" type="button">되돌리기</button><button class="tool" id="clr" type="button">지우기</button></div>
-  <button class="btn" id="fin" type="button">다 그렸어</button>`, () => {
+  <button class="btn" id="fin" type="button" disabled>다 그렸어</button>`, () => {
     let over = false, iv = 0;
     const lock = () => {
       const cw = $('#cw'); if (cw) { word = cw.value.trim() || word; cw.outerHTML = `<div class="word" id="wd">${esc(word)}</div>`; }
@@ -308,9 +351,10 @@ function draw(word, done, pickable, lim, lab, ref) {
         if (left <= 0) finish(false);
       }, 100);
     };
-    const P = pad($('#pad'), () => { const h = $('#lab'); if (h) h.classList.add('gone'); begin(); });
+    const P = pad($('#pad'), () => { const h = $('#lab'); if (h) h.classList.add('gone'); if (!over) $('#fin').disabled = false; begin(); });
     if (lim) begin();
-    $('#undo').onclick = () => P.undo(); $('#clr').onclick = () => P.clear();
+    const empty = () => { if (!over) $('#fin').disabled = !P.strokes.length; };
+    $('#pad').addEventListener('pointerdown', empty); $('#undo').onclick = () => { P.undo(); empty(); }; $('#clr').onclick = () => { P.clear(); empty(); };
     if (pickable) {
       $('#re').onclick = () => { word = rndWord(); const cw = $('#cw'); if (cw) { cw.outerHTML = '<div class="word" id="wd"></div>'; $('#own').hidden = false; } $('#wd').textContent = word; fitWord($('#wd')); };
       $('#own').onclick = () => { $('#wd').outerHTML = '<input type="text" id="cw" class="word wordin" maxlength="16" placeholder="제시어 쓰기" aria-label="내가 정한 제시어">'; $('#own').hidden = true; $('#cw').focus(); };
@@ -337,13 +381,13 @@ async function shareLink(url, text, btn) {
   return copy(`${text} ${url}`, btn);
 }
 const passMsg = (k) => `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누르는 사람이 이어 그리기! 앞 그림만 보고 20초`;
-const shareHTML = () => `${navigator.share ? '<button class="btn" id="sh" type="button">단톡방에 던지기</button><button class="txt" id="cp" type="button">링크만 복사</button>' : '<button class="btn" id="cp" type="button">문구랑 링크 복사</button>'}
+const shareHTML = (lab = '단톡방에 던지기') => `${navigator.share ? `<button class="btn" id="sh" type="button">${lab}</button><button class="txt" id="cp" type="button">링크만 복사</button>` : '<button class="btn" id="cp" type="button">문구랑 링크 복사</button>'}
   <p class="status" id="ps" role="status"></p>
   <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">`;
 function bindShare(url, msg, auto) {
   const sh = $('#sh'), ps = $('#ps');
   /* 공유 창이 없으면 복사한 뒤 할 일을 말해 준다. */
-  const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '문구랑 링크를 복사했어요. 단톡방에 붙여 넣으면 돼요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.') : '아래 글을 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
+  const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '문구랑 링크를 복사했어요. 단톡방이나 DM에 붙여 넣으면 돼요.' : '복사했어요. 단톡방이나 DM에 붙여 넣으면 돼요.') : '아래 글을 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
   const cpy = async () => told(await copy(`${msg} ${url}`, $('#cp')));
   if (sh) sh.onclick = () => track('pass-share') || shareLink(url, msg, sh);
   $('#cp').onclick = () => { track('pass-copy'); cpy(); };
@@ -429,17 +473,120 @@ function passed(code, auto) {
   });
 }
 
+
+/* ---------- 그림 문제: 혼자 그려서 묻기 ----------
+   같은 시간에 모일 필요가 없다. 한 장 그려 보내면, 받은 친구는 맞혀 보고 바로 정답을 본다. 그다음 자기 문제를 낸다.
+   받은 친구가 '내 답 알려 주기'를 누르면 답장 링크(#a=)가 가고, 낸 사람 폰에서 그 답이 그림 밑에 쌓인다. */
+const ASK = '이거 뭐로 보여? ㅋㅋ 20초 그림, 눌러서 맞혀 봐';
+function quizDraw() {
+  track('quiz-new'); if (store.get('gotLink')) track('quiz-new-after-link');
+  draw(rndWord(), async (strokes, word, byHand) => {
+    if (!strokes.length) { quizDraw(); return; }
+    const q = { i: 'q' + rid(5), p: word, n: sayName(), o: '', strokes };
+    const c = await packQ(q);
+    quiz.mine(q.i, c, word);
+    history.replaceState(null, '', '#q=' + c);
+    quizMine(q, c, byHand && !TEST);
+  }, true, 0, '말 그대로 그려도 돼요\n글씨만 빼고');
+}
+/* 내 문제: 보내기, 돌아온 답 */
+function quizMine(q, c, auto, fresh) {
+  const rec = quiz.get(q.i) || {}, ans = Array.isArray(rec.ans) ? rec.ans : [];
+  track(fresh ? 'quiz-answers-open' : 'quiz-mine');
+  show(`${topPlain('내 그림 문제')}<h1>${ans.length ? `${ans.length}명이 이렇게 봤어` : '친구한테 물어보기'}</h1>
+  <div class="mine"><div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="내가 그린 그림"></canvas></div><p class="qp"><span>정답</span><b>${esc(q.p)}</b></p></div>
+  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n)}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : '<p class="lead">친구가 맞혀 보고 답을 돌려주면 여기 모여요.</p>'}
+  ${shareHTML(ans.length ? '더 물어보기' : '친구한테 보내기')}
+  <button class="txt" id="more" type="button">하나 더 그리기</button>
+  <p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+    paintThumbs([{ strokes: q.strokes }]);
+    bindShare(QLINK(c), ASK, auto);
+    $('#more').onclick = quizDraw;
+  });
+}
+/* 받은 그림을 한 획씩 다시 그린다(친구가 그리는 걸 보는 맛) */
+function replay(cv, strokes, ms = 1700) {
+  const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), w = Math.max(60, Math.round((r.width || 300) * d));
+  cv.width = cv.height = w;
+  const ctx = cv.getContext('2d'), s = w * 0.88, total = npts(strokes), t0 = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const f = (now) => { if (!cv.isConnected) return; const k = still ? 1 : cl((now - t0) / ms); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, w); paint(ctx, strokes, (w - s) / 2, (w - s) / 2, s, total * k + 0.0001); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+/* 받은 문제: 보이는 대로 한 줄 → 정답 */
+function quizGot(q, c) {
+  const rec = quiz.get(q.i);
+  if (rec && rec.mine && rec.c) { if (rec.c === c) quizMine(q, c); else unpackQ(rec.c).then((m) => quizMine(m, rec.c), () => {}); return; }
+  if (rec && rec.g && !rec.mine) { quizAns(q, rec.g); return; }
+  store.set('gotLink', '1'); trackOnce('quiz-open', q.i);
+  show(`${topPlain('그림 문제')}
+  <p class="kick">${esc(q.n ? jo(q.n, '이', '가') : '친구가')} 20초 만에 그린 거</p>
+  <figure class="rcv"><div class="frame"><canvas role="img" class="th" id="qv" aria-label="친구가 그린 그림"></canvas></div></figure>
+  <label class="vh" for="gs">뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" autocomplete="off" placeholder="뭐로 보여? 보이는 대로 한 줄">
+  <button class="btn" id="go" type="button">정답 보기</button>`, () => {
+    replay($('#qv'), q.strokes); keepVisible($('#gs'), $('#go'));
+    const go = () => {
+      const g = $('#gs').value.trim(); if (!g) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
+      quiz.put(q.i, { g, r: rid(4), at: Date.now() }); track(nrm(g) === nrm(q.p) ? 'quiz-right' : 'quiz-wrong'); quizAns(q, g, true);
+    };
+    $('#go').onclick = go;
+    $('#gs').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
+  });
+}
+/* 정답: 네 눈엔 → (다른 친구 눈엔) → 정답. 그다음 할 일은 '나도 하나 내기' 하나 */
+function quizAns(q, g) {
+  const same = nrm(g) === nrm(q.p), other = q.o && nrm(q.o) !== nrm(q.p) && nrm(q.o) !== nrm(g) ? q.o : '';
+  let reply = null;
+  show(`${topPlain('그림 문제')}
+  <figure class="rcv sm"><div class="frame"><canvas role="img" class="th" data-i="0" aria-label="친구가 그린 그림"></canvas></div></figure>
+  <div class="punch qz"><p class="p0"><small>네 눈엔</small>${esc(g)}</p>${other ? `<p class="p0"><small>다른 친구 눈엔</small>${esc(other)}</p>` : ''}<p class="p1"><small>${same ? '정답 · 맞혔다' : '정답'}</small><b>${esc(q.p)}</b></p></div>
+  <button class="btn" id="mk" type="button">나도 하나 내기</button>
+  <button class="txt" id="rp" type="button">${q.n ? `${esc(q.n)}한테 내 답 알려 주기` : '내 답 알려 주기'}</button>
+  <p class="status" id="ps" role="status"></p><input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="답장 링크">
+  <p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+    paintThumbs([{ strokes: q.strokes }]);
+    const rr = (quiz.get(q.i) || {}).r || rid(4), A = () => packA({ i: q.i, g, n: sayName(), p: q.p, r: rr });
+    A().then((a) => (reply = a));
+    $('#mk').onclick = () => { track('quiz-make-after-answer'); quizDraw(); };
+    $('#rp').onclick = async () => {
+      track('quiz-reply');
+      const r = await shareLink(ALINK(reply || await A()), `네 그림 난 “${g}”${ro(g).slice(g.length)} 봤다 ㅋㅋ`, $('#rp'));
+      if (r === true) $('#ps').textContent = '복사했어요. 그림 보낸 친구한테 붙여 넣어 주세요.';
+      else if (r === false) $('#ps').textContent = '아래 글을 길게 눌러 복사해서 그림 보낸 친구한테 보내 주세요.';
+    };
+  });
+}
+/* 답장: 낸 사람 폰이면 답을 쌓고 내 문제 화면으로. 다른 폰·브라우저면 받은 답만 보여 준다. */
+async function quizReply(a) {
+  const rec = quiz.get(a.i);
+  if (rec && rec.mine && rec.c) {
+    const ans = Array.isArray(rec.ans) ? rec.ans : [];
+    if (!ans.some((x) => (a.r && x.r ? x.r === a.r : x.n === a.n && x.g === a.g))) { ans.push({ n: a.n, g: a.g, r: a.r }); quiz.put(a.i, { ans: ans.slice(-30) }); track('quiz-answer-in'); }
+    try { const q = await unpackQ(rec.c); history.replaceState(null, '', '#q=' + rec.c); quizMine(q, rec.c, false, a); return; } catch {}
+  }
+  /* 단톡방에 올라온 남의 답장을 연 친구에겐 정답을 안 보인다(아직 안 맞혔을 수 있다). 이미 맞힌 사람만 정답까지. */
+  trackOnce('quiz-answer-elsewhere', a.i + a.n);
+  const seen = rec && rec.g;
+  show(`${topPlain('답장')}<p class="kick">${esc(a.n)}의 답장</p>
+  <div class="punch qz"><p class="p1"><small>이 그림을</small><b>“${esc(a.g)}”</b></p>${seen && a.p ? `<p class="p0 after"><small>정답</small>${esc(a.p)}</p>` : ''}</div>
+  <button class="btn" id="mk" type="button">나도 그려서 물어보기</button>
+  <p class="hint c">${seen ? '' : '정답은 그림 문제 링크에서 맞혀 보고 봐요. '}그림을 그린 사람이 열면 답이 그림 밑에 모여요.</p>`, () => { $('#mk').onclick = quizDraw; });
+}
+
 /* ---------- 결과 ---------- */
 const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['웹툰 스크롤', '위에서 아래로 내려 읽다가 꺾인 칸에서 멈춤']];
 function reveal() {
   const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)], NM = chain.t.map((x) => x.n), HP = hops(NM);
-  let j = n > 1 ? 1 : 0, tpl = 1, made = null, gen = 0, vurl = '';
+  let j = twistAt(W), tpl = 1, made = null, gen = 0, vurl = '';
+  /* 주소 끝 .숫자: 카톡에서 사파리·크롬으로 나갈 때 고른 반전을 들고 간다(한 장씩 넘기기 없이 바로 영상) */
+  const hm = location.hash.match(/^#g=([A-Za-z0-9_-]+)(?:\.(\d))?$/), cur = hm ? hm[1] : '', vj = hm && hm[2] != null ? +hm[2] : -1;
+  if (vj >= 1 && vj < n) j = vj;
+  if (vj >= 0) { ss.set('ended', cur); history.replaceState(null, '', location.pathname + location.search + '#g=' + cur); }
   /* 방에서 '제일 웃긴 순간'으로 왔으면 그 장을 반전으로 */
-  const tw = (ss.get('twist') || '').split('|'); if (tw[0] === location.hash.slice(3) && +tw[1] >= 1 && +tw[1] < n) j = +tw[1];
-  const mine = ss.get('ended') === location.hash.slice(3), resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${HP}) 눌러서 봐`;
+  const tw = (ss.get('twist') || '').split('|'); if (tw[0] === cur && +tw[1] >= 1 && +tw[1] < n) j = +tw[1];
+  const mine = ss.get('ended') === cur, resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${HP}) 눌러서 봐`;
   const PRI = mine ? 'btn' : 'btn ghost';
   /* 실시간 방에서 영상을 만들러 왔으면 방으로 돌아갈 길을 남긴다. */
-  const bk = (ss.get('backRoom') || '').split('|'), back = bk[1] === location.hash.slice(3) ? bk[0] : '';
+  const bk = (ss.get('backRoom') || '').split('|'), back = bk[1] === cur ? bk[0] : '';
   /* 결과 링크를 받은 친구는 영상 도구보다 "어떻게 변했나"가 먼저: 실시간 방처럼 한 장씩 넘겨 본다. 한 번 다 본 판은 바로 펼친다. */
   const flip = !mine && !back && n > 1 && !seen.has(chain);
   /* 그린 순서는 웹툰처럼 세로로: 칸 → 여백(다음 사람이 읽은 말) → 칸. 영상에 쓰는 반전 칸에 "여기서 꺾임". */
@@ -451,7 +598,7 @@ function reveal() {
   show(`${top(`결과 · ${HP}`)}
   ${flip ? `<p class="kick">${byWho(NM)} 이어 그린 결과</p>${album}${fbar}<div id="after" hidden>` : ''}
   <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${HP} 거치니까</span>${trail(mids(W[0], chain.t))}<b>${esc(W[n - 1])}</b></p>
-  ${mine ? (n > 1 ? '' : tellBtn('btn')) : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
+  ${mine ? (n > 1 ? '' : tellBtn('btn')) : '<button class="btn" id="new" type="button">나도 하나 그려서 물어보기</button>'}
   ${n > 1 ? `<div id="vid">
     <canvas role="img" class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기: ${esc(W[0])}에서 ${esc(W[n - 1])}까지"></canvas>
     ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? `<button class="btn ghost" id="ext" type="button">사파리·크롬으로 열어서 저장</button>` : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
@@ -463,8 +610,9 @@ function reveal() {
       <div class="chips" role="group" aria-label="영상 형식">${[1, 0, 2].map((i) => `<button class="chip" type="button" data-t="${i}" aria-pressed="${i === tpl}">${TPL[i][0]}</button>`).join('')}</div>
       <p class="hint" id="tdesc">${TPL[tpl][1]}</p>
       <p class="hint">아래 그림에서 "이 반전으로"를 누르면 꺾인 곳이 바뀌어요.</p>
-      <p class="hint" id="caph"></p>
-      <p class="storyrow"><span>스토리에 올리면 링크 스티커에 이 주소를 붙이세요</span><button class="mini" id="lk" type="button">주소 복사</button></p>
+      <p class="storyrow"><span id="caph"></span><button class="mini" id="cc" type="button">캡션 복사</button></p>
+      <p class="storyrow"><span>스토리 링크 스티커엔 이 판 그림 문제 링크</span><button class="mini" id="lk" type="button">링크 복사</button></p>
+      <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="복사할 글">
     </details></div>` : ''}
   ${back ? `<a class="btn ghost" href="#r=${esc(back)}">방으로 돌아가기</a>` : ''}
   ${flip ? '' : album}
@@ -472,21 +620,37 @@ function reveal() {
   ${flip ? '</div>' : ''}`, () => {
     paintThumbs();
     if (inApp) track('inapp-' + inApp);
-    const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
+    const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(HOME + '#g=' + cur + '.' + j); };
     const res = $('#res'); if (res) res.onclick = () => track('result-share') || shareLink(location.href, resText, res);
     const tell = $('#tell'); if (tell) tell.onclick = async () => { track('result-tell'); await shareLink(location.href, resText, tell); tell.textContent = '다른 방에도 올리기'; };
-    const nw = $('#new'); if (nw) nw.addEventListener('click', () => track('new-from-result'));
+    const nw = $('#new'); if (nw) nw.onclick = () => { track('new-from-result'); quizDraw(); };
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
-    const cap = () => (tpl === 1 ? '이게 원래 뭐였게? 댓글로 맞혀 봐 ㅋㅋ' : tpl === 2 ? `${jo(W[0], '이', '가')} ${HP} 거치니까 ${W[n - 1]} 됨 ㅋㅋ` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐`) + ` #말되냐 #이어그리기 ${SHORT}`;
-    const copyCap = () => { try { navigator.clipboard.writeText(cap()).catch(() => {}); } catch {} };
+    const cap = () => (tpl === 1 ? '이게 원래 뭐였게? 댓글로 맞혀 봐 ㅋㅋ' : tpl === 2 ? `${jo(W[0], '이', '가')} ${HP} 거치니까 ${W[n - 1]} 됨 ㅋㅋ` : `${jo(wordAt(W, j - 1), '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐`) + ` #말되냐 #이어그리기 ${SHORT}`;
+    /* 공유 창을 띄우기 전에 기다리지 않고 복사한다. 복사가 안 되면 아래 칸에 링크를 보인다. */
+    const quiet = (t, msg) => {
+      const fail = () => { if (oldCopy(t)) { st.textContent = msg; return; } st.textContent = '복사가 안 됐어요. 아래 링크를 길게 눌러 복사해 주세요.'; const b = $('#urlbox'); if (b) { b.hidden = false; b.value = t; } };
+      try { navigator.clipboard.writeText(t).then(() => (st.textContent = msg), fail); } catch { fail(); }
+    };
+    /* 스토리 링크: 영상에 안 나온 그림 한 장으로 만든 그림 문제. 영상을 본 친구가 링크를 누르면 혼자서 바로 맞혀 보고 자기 문제를 낸다.
+       영상에 나온 그림은 답이 이미 보였으니 피한다. 그런 그림이 없으면 첫 화면 주소. */
+    let sq = null, sc = '';
+    const storyQ = () => {
+      if (tpl === 2) return null; /* 웹툰 스크롤은 모든 칸과 읽은 말이 영상에 나온다 */
+      const a = Math.max(0, j - 1), skip = new Set([0, a, j, n - 1]), cand = [];
+      for (let i = 1; i < n - 1; i++) if (!skip.has(i) && W[i] !== UNK && chain.t[i].strokes.length) cand.push(i);
+      const i = cand.find((x) => turned(W, x + 1)) ?? cand[0]; if (i == null) return null;
+      return { i: 'q' + rid(5), p: wordAt(W, i), n: '', o: turned(W, i + 1) ? W[i + 1] : '', strokes: chain.t[i].strokes };
+    };
+    const storyLink = () => { if (!sq) return HOME; quiz.mine(sq.i, sc, sq.p); return QLINK(sc); };
     const sv = $('#sv'), dl = $('#dl'), st = $('#st');
     /* 결과가 열리면 영상을 미리 만들어 둔다. 형식이나 반전을 바꾸면 하던 걸 버리고 다시 만든다. */
     async function prepare() {
       const my = ++gen; made = null;
       if (vurl) { URL.revokeObjectURL(vurl); vurl = ''; }
       sv.hidden = false; sv.disabled = true; sv.textContent = '영상 만드는 중…'; dl.hidden = true; dl.className = 'txt'; dl.textContent = '파일로 저장'; st.textContent = '';
-      $('#caph').textContent = `보낼 때 캡션이 복사돼요: ${cap()}`;
+      $('#caph').textContent = `캡션: ${cap()}`;
+      sq = storyQ(); sc = ''; if (sq) packQ(sq).then((c) => { if (my === gen) sc = c; else return; if (!sc) sq = null; });
       if (document.visibilityState === 'hidden') await new Promise((r) => document.addEventListener('visibilitychange', function h() { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', h); r(); } }));
       if (my !== gen) return;
       track('video-prep-t' + tpl);
@@ -497,7 +661,7 @@ function reveal() {
         track('video-ok-t' + tpl + '-' + ext2);
         made = new File([blob], `maldoenya-${Date.now()}.${ext2}`, { type: blob.type });
         vurl = URL.createObjectURL(blob); dl.href = vurl; dl.download = made.name;
-        if (navigator.canShare && navigator.canShare({ files: [made] })) { sv.disabled = false; sv.textContent = '릴스·쇼츠로 보내기'; dl.hidden = false; }
+        if (navigator.canShare && navigator.canShare({ files: [made] })) { sv.disabled = false; sv.textContent = '스토리·릴스로 보내기'; dl.hidden = false; }
         else { track('video-noshare'); sv.hidden = true; dl.hidden = false; dl.className = inApp === 'kakao' ? 'txt' : PRI; dl.textContent = '영상 저장'; const ex = $('#ext'); if (ex) ex.className = PRI; }
         if (ext2 === 'webm') st.textContent = '이 브라우저는 webm으로 저장돼요. 인스타엔 크롬·사파리 최신판을 권해요.';
       } catch (e) {
@@ -509,11 +673,14 @@ function reveal() {
     }
     sv.onclick = async () => {
       if (!made) { prepare(); return; }
-      track('video-share'); copyCap();
-      try { await navigator.share({ files: [made], text: cap() }); track('video-share-done'); } catch {}
+      /* 아이폰은 글을 같이 넘기면 파일이 빠질 수 있다(WebKit 251500): 파일만 넘기고, 스토리 링크는 미리 복사해 둔다 */
+      track('video-share'); const L = sc ? storyLink() : HOME;
+      quiet(L, sc ? '그림 문제 링크를 복사했어요. 스토리에 올리면 링크 스티커에 붙여 넣어요.' : '주소를 복사했어요. 스토리에 올리면 링크 스티커에 붙여 넣어요.');
+      try { await navigator.share({ files: [made] }); track('video-share-done'); } catch {}
     };
-    dl.addEventListener('click', () => { track('video-save'); copyCap(); });
-    $('#lk').onclick = () => { track('story-link-copy'); copy(HOME, $('#lk')); };
+    dl.addEventListener('click', () => { track('video-save'); quiet(sc ? storyLink() : HOME, '저장한 뒤 스토리에 올리면, 복사된 링크를 링크 스티커에 붙여 넣어요.'); });
+    $('#cc').onclick = () => { track('caption-copy'); copy(cap(), $('#cc')); };
+    $('#lk').onclick = () => { track('story-link-copy'); copy(sc ? storyLink() : HOME, $('#lk')); };
     const reset = () => { render = scene(chain, j, tpl); t0 = performance.now(); prepare(); };
     app.querySelectorAll('.pick').forEach((b) => b.onclick = () => { track('pick'); j = +b.dataset.j; app.querySelectorAll('.pick').forEach((x) => x.setAttribute('aria-pressed', x === b)); app.querySelectorAll('.twist').forEach((x) => (x.hidden = +x.dataset.p !== j)); reset(); $('#vid').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     app.querySelectorAll('.chip').forEach((b) => b.onclick = () => { tpl = +b.dataset.t; app.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#tdesc').textContent = TPL[tpl][1]; reset(); });
@@ -549,7 +716,7 @@ function reveal() {
 const SAFE = [67, 312];
 function scene(c, j, tpl) {
   const S = c.t.map((x) => x.strokes), N = c.t.map((x) => x.n), Wd = [c.p, ...c.t.slice(1).map((x) => x.g)], P = S.map(npts), n = S.length;
-  const a = j - 1, b = j, INK = '#0a0a0a', MUTE = '#6b6b6b', LINE = '#e3e3e3';
+  const a = j - 1, b = j, Wa = wordAt(Wd, a), INK = '#0a0a0a', MUTE = '#6b6b6b', LINE = '#e3e3e3';
   const p = (t, s, e) => cl((t - s) / (e - s)), out3 = (x) => 1 - Math.pow(1 - x, 3);
   let X;
   /* 글자: 폭에 맞게 줄이고, 굵은 글자는 자간을 조인다. */
@@ -608,18 +775,18 @@ function scene(c, j, tpl) {
   const fill = [
     /* 반전 한 컷: 그릴 말 → 첫 그림 → 다음 사람이 읽은 말 → 꺾인 그림 + "말 됨" */
     (t) => {
-      if (t < 800) { head(a === 0 ? '제시어' : by(a, '읽은 말')); cap('이걸 그리면?'); frame(t, { word: Wd[a] }); }
-      else if (t < 2900) { head(by(a, '그림')); cap(Wd[a]); frame(t, { i: a, pr: p(t, 800, 2700) }); }
+      if (t < 800) { head(a === 0 ? '제시어' : by(a, '읽은 말')); cap('이걸 그리면?'); frame(t, { word: Wa }); }
+      else if (t < 2900) { head(by(a, '그림')); cap(Wa); frame(t, { i: a, pr: p(t, 800, 2700) }); }
       else if (t < 3700) { head(`다음 차례 · ${N[b]}`); cap('다음 사람 눈엔?'); frame(t, { word: `“${Wd[b]}”`, punch: 2900 }); }
-      else if (t < 6800) { head(by(b, '그림')); cap(`${Wd[a]} → ${Wd[b]}`, 24); frame(t, { i: b, pr: p(t, 3700, 5600), tag: t >= 5900 ? '말 됨' : null, tagRight: true, punch: 5900 }); }
-      else endCard(t, a, b, Wd[a], Wd[b]);
+      else if (t < 6800) { head(by(b, '그림')); cap(`${Wa} → ${Wd[b]}`, 24); frame(t, { i: b, pr: p(t, 3700, 5600), tag: t >= 5900 ? '말 됨' : null, tagRight: true, punch: 5900 }); }
+      else endCard(t, a, b, Wa, Wd[b]);
     },
     /* 원래 뭐였게?: 꺾인 그림을 첫 프레임부터 보여 주고 3초 세며 댓글로 맞히게 한 뒤 정답, 두 장 나란히 */
     (t) => {
       if (t < 3600) { head(`${byWho(N)} 이어 그림`); cap('이게 원래 뭐였게?'); frame(t, { i: b }); if (t >= 1000) count(t, 1000); }
-      else if (t < 5800) { head(a === 0 ? '제시어' : by(a, '읽은 말')); cap(`정답: ${Wd[a]}`); frame(t, { i: a, pr: p(t, 3600, 4800), punch: 3600 }); }
-      else if (t < 6800) { head(`${byWho(N)} 이어 그림`); cap(`${Wd[a]} → ${Wd[b]}`, 22); pair(t, a, b, Wd[a], Wd[b], 5800); sub(`${jo(N[b], '은', '는')} 이걸 ‘${Wd[b]}’로 읽음`); }
-      else endCard(t, a, b, Wd[a], Wd[b]);
+      else if (t < 5800) { head(a === 0 ? '제시어' : by(a, '읽은 말')); cap(`정답: ${Wa}`); frame(t, { i: a, pr: p(t, 3600, 4800), punch: 3600 }); }
+      else if (t < 6800) { head(`${byWho(N)} 이어 그림`); cap(`${Wa} → ${Wd[b]}`, 22); pair(t, a, b, Wa, Wd[b], 5800); sub(`${jo(N[b], '은', '는')} 이걸 ‘${Wd[b]}’로 읽음`); }
+      else endCard(t, a, b, Wa, Wd[b]);
     },
     /* 웹툰 스크롤: 칸을 세로로 이어 붙이고 위에서 아래로 내려 읽는다. 꺾인 칸에서 멈춰 "여기서 꺾임", 마지막 칸에서 멈춘 뒤 끝 장면.
        스크롤은 안전 구역 창(y 88~312) 안에서만 움직인다. 칸 사이 여백엔 다음 사람이 읽은 말. */
@@ -720,6 +887,10 @@ async function recordLive(render, prog, stale = () => false) {
 const TITLE0 = document.title;
 /* 두 중계에 동시에 붙는다(test.mosquitto.org는 2026-12-17에 14번 중 14번 안 붙어서 뺐다). */
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+/* 3~5명 방은 판 길이 6이라 한 바퀴를 넘긴다. 처음 그린 사람(정답을 아는 사람)에게는 자기 판이 다시 안 가게 바퀴마다 옮기는 칸 수를 정해 둔다.
+   바퀴마다 '판 c → c+옮김' 이라 모두가 한 판씩 받는다. 6명부터는 0,1,2,… 그대로. 진행 폰이 상태에 실어 보낸다(of). */
+const ROT = { 3: [0, 1, 2, 1, 2, 1], 4: [0, 1, 2, 3, 1, 2], 5: [0, 1, 2, 3, 4, 2] };
+const offOf = (o, r) => (Array.isArray(o) && Number.isInteger(o[r]) ? o[r] : r);
 const LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
 /* 판 길이는 최소 6: 3~5명이면 한 바퀴를 넘겨 더 돈다(짧으면 말이 꼬일 틈이 없다). 시험에선 ?len=으로 줄인다. */
 const LEN_MIN = (TEST && +Q.get('len')) || 6;
@@ -830,7 +1001,7 @@ function liveRoom(code) {
   /* ---- 진행 폰: 판을 들고 있는 쪽 ---- */
   let isHost = false, H = null, autoAt = 0, holdUntil = 0;
   const save = (o) => store.set('room:' + code, JSON.stringify({ ...o, at: Date.now() }));
-  const view4 = () => ({ k: 'st', v: H.v, gid: H.gid, ph: H.ph, host: H.host, ps: H.ps, ord: H.ord, r: H.r, R: H.R, left: H.dl - Date.now(), ch: H.ch, dn: Object.keys(H.sub), sh: H.sh, lol: H.lol, lk: H.lk || {} });
+  const view4 = () => ({ k: 'st', v: H.v, gid: H.gid, ph: H.ph, host: H.host, ps: H.ps, ord: H.ord, r: H.r, R: H.R, left: H.dl - Date.now(), ch: H.ch, dn: Object.keys(H.sub), sh: H.sh, lol: H.lol, lk: H.lk || {}, of: H.of || null });
   /* 보내는 순서를 지킨다(큰 상태를 압축하는 동안 작은 변화가 먼저 나가 버리지 않게). 변화 조각엔 바로 앞 판 번호 b를 붙여, 앞을 놓친 폰은 전체를 다시 받는다. */
   let pq = Promise.resolve();
   const out = (msg) => { pq = pq.then(async () => { if (conn) conn.pub(TA, await zip(msg)); }).catch(() => {}); };
@@ -842,8 +1013,8 @@ function liveRoom(code) {
     out(msg);
   }
   function uniq(n, id) { const taken = H.ps.filter((p) => p.id !== id).map((p) => p.n); let m = n, i = 2; while (taken.includes(m)) m = n.slice(0, 7) + i++; return m; }
-  const blank = () => ({ v: 1, gid: rid(4), ph: 'lobby', host: me, ps: [], ord: [], r: 0, R: 0, dl: 0, ch: [], sub: {}, sh: { c: 0, k: 0 }, lol: [], lk: {} });
-  const snap = () => S && { v: S.v, gid: S.gid, ph: S.ph, host: S.host, ps: S.ps, ord: S.ord, r: S.r, R: S.R, dl: dlLocal, ch: S.ch, sub: {}, sh: S.sh, lol: S.lol || [], lk: S.lk || {} };
+  const blank = () => ({ v: 1, gid: rid(4), ph: 'lobby', host: me, ps: [], ord: [], r: 0, R: 0, dl: 0, ch: [], sub: {}, sh: { c: 0, k: 0 }, lol: [], lk: {}, of: null });
+  const snap = () => S && { v: S.v, gid: S.gid, ph: S.ph, host: S.host, ps: S.ps, ord: S.ord, r: S.r, R: S.R, dl: dlLocal, ch: S.ch, sub: {}, sh: S.sh, lol: S.lol || [], lk: S.lk || {}, of: Array.isArray(S.of) ? S.of : null };
   /* 판을 든다. from: 앞 진행 폰에게 받아 둔 상태. 없으면 이 폰에 남은 기록, 그것도 없으면 빈 방. */
   function takeOver(from) {
     if (isHost || ended) return;
@@ -872,8 +1043,8 @@ function liveRoom(code) {
     if (!m || typeof m.id !== 'string' || m.k === 'ka') return;
     if (m.k === 'hi') {
       const n = String(m.n || '익명').slice(0, 8), p = H.ps.find((x) => x.id === m.id);
-      if (p) p.n = uniq(n, m.id);
-      else if (H.ps.length < MAX) H.ps.push({ id: m.id, n: uniq(n, m.id) });
+      if (p) { p.n = uniq(n, m.id); p.of = !!m.of; }
+      else if (H.ps.length < MAX) H.ps.push({ id: m.id, n: uniq(n, m.id), of: !!m.of });
       else { out({ k: 'full', to: m.id }); return; }
       cast();
     } else if (m.k === 'bye') {
@@ -901,16 +1072,17 @@ function liveRoom(code) {
     track('live-start-' + H.ps.length);
     H.gid = rid(4); H.ord = H.ps.map((p) => p.id); H.r = 0; H.sub = {}; H.sh = { c: 0, k: 0 }; H.lol = []; H.lk = {}; autoAt = 0;
     H.R = Math.max(Math.min(H.ord.length, RMAX), Math.min(LEN_MIN, RMAX));
-    H.ch = H.ord.map(() => ({ p: rndWord(), t: [] }));
+    H.ch = H.ord.map(() => ({ p: rndWord(), t: [] })); H.of = H.ps.every((p) => p.id === me || p.of) ? ROT[H.ord.length] || null : null;
     H.ph = 'play'; H.dl = Date.now() + (PRE + SEC + 4) * 1000;
     cast(); return true;
   }
   function advance() {
     const N = H.ord.length, nm = (id) => (H.ps.find((p) => p.id === id) || { n: '익명' }).n;
     H.ord.forEach((id, p) => {
-      const c = (((p - H.r) % N) + N) % N, ch = H.ch[c], prev = ch.t[H.r - 1], got = H.sub[id];
-      if (got) ch.t.push({ n: nm(id), g: H.r ? got.g || (prev ? prev.g || ch.p : ch.p) : '', s: got.s });
-      else ch.t.push({ n: nm(id), g: H.r ? (prev && prev.g) || ch.p : '', s: prev ? prev.s : [] });
+      const c = (((p - offOf(H.of, H.r)) % N) + N) % N, ch = H.ch[c], prev = ch.t[H.r - 1], got = H.sub[id];
+      /* 한 획도 없이 시간이 끝났으면 앞 그림을 그대로 넘긴다(빈 칸이 다음 사람에게 가지 않게) */
+      if (got) ch.t.push({ n: nm(id), g: H.r ? got.g || (prev ? prev.g || ch.p : ch.p) : '', ...(got.s.length || !prev ? { s: got.s } : { s: prev.s, cp: 1 }) });
+      else ch.t.push({ n: nm(id), g: H.r ? (prev && prev.g) || ch.p : '', s: prev ? prev.s : [], ...(prev ? { cp: 1 } : {}) });
     });
     H.sub = {}; H.r++;
     if (H.r >= H.R) { H.ph = 'show'; H.sh = { c: 0, k: 0 }; autoAt = Date.now() + 1200 + dwell(); track('live-done-' + N); }
@@ -946,7 +1118,7 @@ function liveRoom(code) {
   const hello = () => {
     const wait = 1500 - (Date.now() - hiAt); clearTimeout(hiT);
     if (wait > 0) { hiT = setTimeout(hello, wait); return; }
-    hiAt = Date.now(); send({ k: 'hi', n: myName(S ? S.ps.filter((p) => p.id !== me).map((p) => p.n) : []) });
+    hiAt = Date.now(); send({ k: 'hi', of: 1, n: myName(S ? S.ps.filter((p) => p.id !== me).map((p) => p.n) : []) });
   };
   /* 낸 그림은 이번 바퀴가 끝날 때까지 쥐고, 진행 폰 목록(dn)에 없으면 다시 보낸다. 공개 중계는 메시지를 잃을 수 있고, 진행 폰이 바뀔 수도 있다. */
   let pend = null, pendAt = 0, mineSt = null;
@@ -1148,7 +1320,7 @@ function liveRoom(code) {
   function turn(key) {
     if (view.startsWith(key)) return;
     view = key;
-    const N = S.ord.length, p = S.ord.indexOf(me), c = (((p - S.r) % N) + N) % N, ch = S.ch[c];
+    const N = S.ord.length, p = S.ord.indexOf(me), c = (((p - offOf(S.of, S.r)) % N) + N) % N, ch = S.ch[c];
     const lim = () => Math.max(3, Math.min(SEC, left() - 1));
     if (S.r === 0) {
       /* 누가 시작을 누르는 순간 다른 앱에 가 있던 친구도 따라올 수 있게 3초 세고, 그동안 제시어를 미리 보여 준다. */
@@ -1194,7 +1366,8 @@ function liveRoom(code) {
     const rest = S.ord.filter((id) => !done.has(id) && id !== me).map(nameOf), wn = rest.length ? `${esc(rest.slice(0, 2).join(', '))}${rest.length > 2 ? ` 외 ${rest.length - 2}명` : ''} 기다리는 중 · ` : '';
     if (view === k) { $('#ppl').innerHTML = `<ul class="ppl">${dots}</ul>`; const w = $('#wn'); if (w) w.innerHTML = wn; return; }
     view = k;
-    const N = S.ord.length, nxt = nameOf(S.ord[(S.ord.indexOf(me) + 1) % N]), prv = nameOf(S.ord[(S.ord.indexOf(me) - 1 + N) % N]);
+    const N = S.ord.length, p = S.ord.indexOf(me), o0 = offOf(S.of, S.r), o1 = offOf(S.of, S.r + 1);
+    const nxt = nameOf(S.ord[(((p - o0 + o1) % N) + N) % N]), prv = nameOf(S.ord[(((p + o0 - o1) % N) + N) % N]);
     /* 방금 그린 그림을 작게 보여 주고 누구한테 가는지 말한다: 결과는 숨긴 채 기대만 */
     const myPic = mineSt && mineSt.key === S.gid + ':' + S.r;
     const say = S.r + 1 < S.R ? `<b>${esc(nxt)}</b>한테 간다<span>다음엔 ${esc(prv)} 그림이 와요</span>` : '<b>마지막 그림</b><span>다 그리면 바로 다 같이 공개</span>';
@@ -1247,19 +1420,28 @@ function liveRoom(code) {
       const [c, sk] = String(at).split('.').map(num), n = num(v), ch = S.ch[c];
       if (ch && ch.t[sk] && n > (bm ? bm.n : 0)) bm = { c, k: sk, n };
     }
-    let bmHTML = '', bmStrokes = [];
+    const Wof = (ch) => [ch.p, ...ch.t.slice(1).map((x) => x.g)];
+    /* ㅋㅋㅋ를 아무도 안 눌렀으면 말이 처음 꺾인 장을 고른다(말이 가장 여러 번 바뀐 판에서). 다 맞힌 판뿐이면 없다. */
+    if (!bm) {
+      let most = 0;
+      S.ch.forEach((ch, c) => { const W = Wof(ch), k = twistAt(W); let a0 = k - 1; while (a0 > 0 && ch.t[a0].cp) a0--; if (!decS(ch.t[Math.max(0, a0)].s).length) return; const kinds = new Set(W.filter((w) => w && w !== UNK).map(nrm)).size; if (turned(W, k) && kinds > most) { most = kinds; bm = { c, k, n: 0 }; } });
+    }
+    let bmHTML = '', bmStrokes = [], ask = null, askCode = '';
     if (bm) {
-      const ch = S.ch[bm.c], x = ch.t[bm.k];
-      bmStrokes = decS((bm.k ? ch.t[bm.k - 1] : x).s);
-      bmHTML = `<section class="best"><p class="bk">제일 웃긴 순간<span>ㅋ ${bm.n}</span></p><div class="bm"><div class="frame"><canvas role="img" class="th" data-i="${N}" aria-label="${esc(bm.k ? ch.t[bm.k - 1].n : x.n)}의 그림"></canvas></div>
-      <p>${bm.k ? `<small>${esc(jo(x.n, '이', '가'))} 이걸 보고</small><b>“${esc(x.g)}”</b>` : `<small>${esc(jo(x.n, '이', '가'))} 받은 제시어</small><b>“${esc(ch.p)}”</b>`}</p></div>
-      <button class="btn" id="bv" type="button">이 순간 8초 영상으로</button></section>`;
+      const ch = S.ch[bm.c], x = ch.t[bm.k], W = Wof(ch); let a = bm.k ? bm.k - 1 : 0; while (a > 0 && ch.t[a].cp) a--;
+      bmStrokes = decS(ch.t[a].s);
+      /* 방 밖 친구에게 이 그림 한 장을 문제로 보낸다. 이름은 싣지 않는다. 정답은 그 그림을 그린 사람이 그리려던 말. */
+      const o = bm.k ? x.g : W[1] || '';
+      ask = bmStrokes.length ? { i: 'q' + rid(5), p: wordAt(W, a), n: '', o: o && o !== UNK ? o : '', strokes: bmStrokes } : null;
+      bmHTML = `<section class="best"><p class="bk">${bm.n ? `제일 웃긴 순간<span>ㅋ ${bm.n}</span>` : '제일 꼬인 순간'}</p><div class="bm"><div class="frame"><canvas role="img" class="th" data-i="${N}" aria-label="${esc(ch.t[a].n)}의 그림"></canvas></div>
+      <p>${bm.k ? `<small>원래는 “${esc(wordAt(W, a))}”</small><small>${esc(jo(x.n, '이', '가'))} 이걸 보고</small><b>“${esc(x.g)}”</b>` : `<small>${esc(jo(x.n, '이', '가'))} 받은 제시어</small><b>“${esc(ch.p)}”</b>`}</p></div>
+      ${ask ? '<button class="btn" id="ask" type="button">이 그림 다른 친구한테 물어보기</button><button class="txt" id="bv" type="button">이 순간 8초 영상으로</button>' : '<button class="btn" id="bv" type="button">이 순간 8초 영상으로</button>'}<p class="status" id="as" role="status"></p></section>`;
     }
     const rows = S.ch.map((ch, i) => `<li><div class="frame sm"><canvas role="img" class="th" data-i="${i}" aria-label="마지막 그림"></canvas></div><p><small>${[ch.p, ...mids(ch.p, ch.t)].map(esc).join(' → ')} →</small><b>${esc(lastOf(ch).g || ch.p)}</b>${lol[i] ? `<span class="lolc">ㅋ ${lol[i]}${best && lol[i] === best ? ' · 제일 웃김' : ''}</span>` : ''}</p><button class="pick" type="button" data-c="${i}" aria-label="${esc(ch.p)} 판 영상 만들기">영상</button></li>`).join('');
-    show(`${topPlain(`결과 · ${N}판`)}<h1>다 봤다</h1>${bm ? bmHTML : '<p class="lead">제일 웃긴 판을 8초 영상으로 올려 보세요.</p>'}
+    show(`${topPlain(`결과 · ${N}판`)}<h1>다 봤다</h1>${bm ? bmHTML : '<p class="lead">다 맞혔다. 한 판 더 하면 꼬일 거야.</p>'}
     <ul class="ends">${rows}</ul>
     <button class="btn${bm ? ' ghost' : ''}" id="ag" type="button">한 판 더</button>
-    ${csLine()}<p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+    ${csLine()}<input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="그림 문제 링크"><p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
       paintThumbs([...S.ch.map((ch) => ({ strokes: decS(lastOf(ch).s) })), { strokes: bmStrokes }]);
       const toVideo = async (c, sk) => {
         track('live-video');
@@ -1268,6 +1450,19 @@ function liveRoom(code) {
       };
       app.querySelectorAll('.ends .pick').forEach((b) => (b.onclick = () => toVideo(+b.dataset.c, 0)));
       if (bm) $('#bv').onclick = () => { track('live-best'); toVideo(bm.c, bm.k); };
+      if (ask) {
+        /* 누르는 순간 바로 공유 창을 띄우게 미리 묶어 둔다 */
+        packQ(ask).then((c) => (askCode = c));
+        $('#ask').onclick = async () => {
+          track('live-ask');
+          const c = askCode || await packQ(ask);
+          quiz.mine(ask.i, c, ask.p);
+          const r = await shareLink(QLINK(c), '이거 뭐로 보여? ㅋㅋ 우리 방 뒤집어진 그림, 눌러서 맞혀 봐', $('#ask'));
+          const as = $('#as');
+          if (r === true) as.textContent = '복사했어요. 다른 단톡방이나 DM에 붙여 넣으면 돼요.';
+          else if (r === false) { as.textContent = '복사가 안 됐어요. 맨 아래 글을 길게 눌러 복사해 주세요.'; const b = $('#urlbox'); if (b) b.scrollIntoView({ block: 'center' }); }
+        };
+      }
       $('#ag').onclick = () => press($('#ag'), { k: 'ag' });
     });
   }
@@ -1286,19 +1481,21 @@ async function route() {
   const rm = location.hash.match(/^#r=(\d[a-z0-9]{6,12})$/);
   if (rm) { chain = null; liveRoom(rm[1]); return; }
   leaveRoom();
-  const m = location.hash.match(/^#g=([A-Za-z0-9_-]+)$/);
-  if (!m && !/^#[gr]=/.test(location.hash)) { chain = null; trackOnce('home', 'x'); home(); return; }
-  try { if (!m) throw new Error('cut'); chain = await unpack(m[1]); }
-  catch (e) {
+  const broken = (e) => {
     track('link-broken');
-    show(`${topPlain('')}<h1>링크가 깨졌어요</h1><p class="lead">${e.message === 'old' ? '이 브라우저가 너무 오래됐어요. 크롬이나 사파리 최신판으로 열어 주세요.' : '주소가 중간에 잘린 것 같아요. 보낸 사람에게 다시 받아 주세요.'}</p><a class="btn" href="${esc(location.href.split('#')[0])}">새 판 시작</a>`);
-    return;
-  }
+    show(`${topPlain('')}<h1>링크가 깨졌어요</h1><p class="lead">${e.message === 'old' ? '이 브라우저가 너무 오래됐어요. 크롬이나 사파리 최신판으로 열어 주세요.' : '주소가 중간에 잘린 것 같아요. 보낸 사람에게 다시 받아 주세요.'}</p><a class="btn" href="${esc(HOME)}">새 판 시작</a>`);
+  };
+  const qa = location.hash.match(/^#([qa])=([A-Za-z0-9_-]+)$/);
+  if (qa) { chain = null; try { if (qa[1] === 'q') quizGot(await unpackQ(qa[2]), qa[2]); else await quizReply(await unpackA(qa[2])); } catch (e) { broken(e); } return; }
+  const m = location.hash.match(/^#g=([A-Za-z0-9_-]+)(?:\.\d)?$/);
+  if (!m && !/^#[gqar]=/.test(location.hash)) { chain = null; trackOnce('home', 'x'); home(); return; }
+  try { if (!m) throw new Error('cut'); chain = await unpack(m[1]); }
+  catch (e) { broken(e); return; }
   if (chain.e || chain.t.length >= MAX) { if (ss.get('ended') !== m[1]) trackOnce('result-open', m[1]); reveal(); }
   else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }
