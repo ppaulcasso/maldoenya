@@ -150,7 +150,7 @@ function pad(cv, onFirst) {
 /* ---------- 화면 ---------- */
 /* 화면이 바뀌면 읽는 순서의 첫 제목으로 초점을 옮긴다(화면 읽기 사용자가 새 화면을 듣게). 입력칸이 있으면 after()가 다시 가져간다. */
 function show(html, after) {
-  cancelAnimationFrame(loop); app.innerHTML = html; window.scrollTo(0, 0);
+  cancelAnimationFrame(loop); app.classList.remove('typing'); app.innerHTML = html; window.scrollTo(0, 0);
   const h = app.querySelector('h1:not(.wm),.kick,.title,#wd,#cd,#lab');
   if (h) { h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch {} }
   if (after) after();
@@ -163,13 +163,18 @@ function nag(inp, msg) {
   e.textContent = msg;
   inp.addEventListener('input', () => { inp.removeAttribute('aria-invalid'); e.textContent = ''; }, { once: true });
 }
-/* 아이폰 키보드가 올라오면 아래 버튼이 가려진다: 키보드가 다 뜬 뒤 버튼을 화면 안으로 */
+/* 키보드가 올라오면 아래 버튼이 가려지고, 받은 그림은 위로 밀려 안 보인다(그림을 보면서 적어야 하는데).
+   적는 동안엔 그림을 남은 높이에 맞게 줄이고(.typing, --vvh), 키보드가 다 뜬 뒤 버튼을 화면 안으로. */
+const fitH = () => { const vv = window.visualViewport; if (vv) document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); };
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fitH);
 function keepVisible(inp, target) {
+  const vv = window.visualViewport;
   inp.addEventListener('focus', () => {
-    const vv = window.visualViewport; let done = false;
-    const f = () => { if (done) return; done = true; if (vv) vv.removeEventListener('resize', f); if (target.isConnected) target.scrollIntoView({ block: 'nearest' }); };
+    fitH(); app.classList.add('typing'); let done = false;
+    const f = () => { if (done) return; done = true; if (vv) vv.removeEventListener('resize', f); fitH(); requestAnimationFrame(() => { if (target.isConnected) target.scrollIntoView({ block: 'nearest' }); }); };
     if (vv) vv.addEventListener('resize', f); setTimeout(f, 450);
   });
+  inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) app.classList.remove('typing'); }, 120));
 }
 const ANIMALS = ['너구리','펭귄','수달','고양이','햄스터','다람쥐','오리','알파카','판다','코알라','부엉이','고래','두더지','미어캣','카피바라','해달'];
 /* 이름은 안 적어도 된다. 처음엔 동물 이름을 주고, 같은 판에 이미 있으면 다른 동물로 바꾼다. */
@@ -834,7 +839,7 @@ function liveRoom(code) {
     hiAt = Date.now(); send({ k: 'hi', n: myName(S ? S.ps.filter((p) => p.id !== me).map((p) => p.n) : []) });
   };
   /* 낸 그림은 이번 바퀴가 끝날 때까지 쥐고, 진행 폰 목록(dn)에 없으면 다시 보낸다. 공개 중계는 메시지를 잃을 수 있고, 진행 폰이 바뀔 수도 있다. */
-  let pend = null, pendAt = 0;
+  let pend = null, pendAt = 0, mineSt = null;
   function resend() {
     if (!pend || !S) return;
     if (S.gid + ':' + S.r !== pend.key || S.ph !== 'play') { pend = null; return; }
@@ -997,6 +1002,7 @@ function liveRoom(code) {
     /* 방 안에서는 워드마크를 링크로 두지 않는다(눌러서 방을 잃지 않게). */
     show(`<header class="top"><span class="wm">말되냐</span><span class="turn" id="cnt">방 · ${n}명</span></header>
     <h1 id="lh">${h1}</h1>
+    <p class="how">친구 그림만 보고 뭔지 맞혀서 이어 그려요. 끝에 다 같이 봐요.</p>
     <div id="ppl">${list}</div>
     <button class="btn" id="st" type="button"${ok ? '' : ' disabled hidden'}>${stTxt}</button><button class="${ok ? 'txt' : 'btn'}" id="inv" type="button"${conn.up ? '' : ' disabled'}>${invTxt}</button><p class="hint c" id="need">${needTxt}</p>
     ${csLine()}<input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="방 링크">
@@ -1021,7 +1027,7 @@ function liveRoom(code) {
     show(`${topPlain('방')}<h1>${esc(h)}</h1><p class="lead">${esc(p)}</p>${csLine()}<p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`);
   }
   function submit(key, g, strokes) {
-    if (sent === key) return; sent = key;
+    if (sent === key) return; sent = key; mineSt = { key, strokes };
     const [gid, r] = key.split(':');
     pend = { key, m: { k: 'sub', gid, r: +r, g, s: encS(strokes) } }; pendAt = Date.now();
     send(pend.m);
@@ -1071,14 +1077,19 @@ function liveRoom(code) {
     });
   }
   function waitRound() {
-    const k = 'wait:' + S.gid + ':' + S.r, done = new Set(S.dn || []);
+    const k = 'wait:' + S.gid + ':' + S.r, done = new Set([...(S.dn || []), me]);
     const dots = S.ord.map((id) => `<li class="${done.has(id) ? 'on' : ''}">${esc(nameOf(id))}</li>`).join('');
     const rest = S.ord.filter((id) => !done.has(id) && id !== me).map(nameOf), wn = rest.length ? `${esc(rest.slice(0, 2).join(', '))}${rest.length > 2 ? ` 외 ${rest.length - 2}명` : ''} 기다리는 중 · ` : '';
     if (view === k) { $('#ppl').innerHTML = `<ul class="ppl">${dots}</ul>`; const w = $('#wn'); if (w) w.innerHTML = wn; return; }
     view = k;
     const N = S.ord.length, nxt = nameOf(S.ord[(S.ord.indexOf(me) + 1) % N]), prv = nameOf(S.ord[(S.ord.indexOf(me) - 1 + N) % N]);
-    show(`${topPlain(`${S.r + 1} / ${S.R}바퀴`)}<h1>다 그렸다</h1><p class="lead">${S.r + 1 < S.R ? `다음엔 ${esc(prv)} 그림이 와요. 네 그림은 ${esc(nxt)}한테.` : '마지막 바퀴. 다 그리면 결과 공개.'}</p>
+    /* 방금 그린 그림을 작게 보여 주고 누구한테 가는지 말한다: 결과는 숨긴 채 기대만 */
+    const myPic = mineSt && mineSt.key === S.gid + ':' + S.r;
+    const say = S.r + 1 < S.R ? `<b>${esc(nxt)}</b>한테 간다<span>다음엔 ${esc(prv)} 그림이 와요</span>` : '<b>마지막 그림</b><span>다 그리면 바로 다 같이 공개</span>';
+    show(`${topPlain(`${S.r + 1} / ${S.R}바퀴`)}<h1>다 그렸다</h1>
+    <div class="mine wt">${myPic ? '<div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="방금 그린 그림"></canvas></div>' : ''}<p>${say}</p></div>
     <div id="ppl"><ul class="ppl">${dots}</ul></div><p class="hint"><span id="wn">${wn}</span>늦어도 <b id="wlt">${Math.ceil(left())}</b>초 뒤엔 넘어가요</p>${csLine()}`, () => {
+      if (myPic) paintThumbs([{ strokes: mineSt.strokes }]);
       const t = setInterval(() => { const lt = $('#wlt'); if (!lt) { clearInterval(t); return; } lt.textContent = Math.ceil(left()); }, 500);
     });
   }

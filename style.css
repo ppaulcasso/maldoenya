@@ -245,3 +245,15 @@ h1,.word,.title b,.gut b,.ends b,.kick{overflow-wrap:anywhere}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .mine .lead{margin:0;font-size:15px}
 .rcv+.vh+input,.rcv+.gtimer+.vh+input{margin-top:16px}
+/* 2026-12-16 v28: 적는 동안 받은 그림을 남은 높이에 맞게 줄인다(키보드 위에 그림·입력칸·버튼이 다 보이게) */
+.rcv .frame{transition:width .2s ease-out}
+.typing .rcv .frame{width:min(100%,max(132px,calc(var(--vvh,100svh) - 292px)))}
+.typing .kick{margin-bottom:8px}
+/* 대기실 한 줄 규칙, 기다리는 화면의 내 그림 */
+.how{font-size:14.5px;line-height:1.5;color:var(--mute);margin:-4px 0 0;word-break:keep-all}
+.mine.wt{margin:4px 0 6px}
+.mine.wt .frame{width:96px}
+.mine.wt p{font-size:20px;font-weight:900;letter-spacing:-.04em;line-height:1.25}
+.mine.wt p b{font-weight:900}
+.mine.wt p span{font-size:14px;font-weight:500;letter-spacing:-.01em;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.rcv .frame{transition:none}}
