@@ -167,6 +167,15 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .livebar .btn{margin:0}
 .livebar .hint{text-align:center;margin:0}
 .toon.live .step[hidden]{display:none}
+.best{margin:18px 0 26px}
+.bk{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px;font-weight:800;font-size:15px;letter-spacing:-.03em}
+.bk span{font-weight:700;font-size:13px;color:var(--mute)}
+.bm{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.bm .frame{width:46%;flex:none;aspect-ratio:1}
+.bm p{margin:0;min-width:0;word-break:keep-all}
+.bm small{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px;letter-spacing:-.01em}
+.bm b{display:block;font-weight:900;font-size:clamp(24px,7vw,30px);line-height:1.15;letter-spacing:-.05em;overflow-wrap:anywhere}
+.best+.ends{margin-top:0}
 .ends{list-style:none;margin:20px 0 0;padding:0}
 .ends li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
 .ends li:last-child{border-bottom:1px solid var(--line)}
