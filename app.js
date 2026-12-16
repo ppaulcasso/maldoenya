@@ -291,9 +291,9 @@ function home() {
     <div class="frame"><svg class="doodle" viewBox="20 24 166 166" aria-label="눈사람처럼 생긴 사람 그림">${DOODLE.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join('')}</svg></div>
     <p class="ans"><span class="badge">정답</span>옆구리 시리다</p>
   </figure>
-  <p class="lead">옆 사람 그림만 보고 이어 그리는 단톡방 게임. 로그인 없이 ${LIVE_MIN}~${MAX}명.</p>
-  <button class="btn" id="live" type="button">친구들이랑 지금 하기</button>
-  <button class="txt" id="solo" type="button">혼자 그려서 친구한테 물어보기</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
+  <p class="lead">20초 그림 하나 그려서 친구한테 “이거 뭐로 보여?” 묻기. 로그인 없이.</p>
+  <button class="btn" id="solo" type="button">그려서 친구한테 물어보기</button>
+  <button class="txt" id="live" type="button">친구들이랑 지금 같이 하기 (${LIVE_MIN}~${MAX}명)</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
 }
 
 function start() {
