@@ -334,8 +334,11 @@ function bindEnd(k) {
   if (end) end.onclick = async () => { track('end-' + k); chain.e = true; const c = await pack(chain); history.replaceState(null, '', '#g=' + c); ss.set('ended', c); reveal(); };
 }
 const endHTML = (k) => (k >= MIN_END ? '<button class="txt" id="end" type="button">여기서 끝내고 결과 보기</button><p class="hint c">아무도 안 이으면 나중에 이 링크로 끝내도 돼요.</p>' : '');
+/* 몇 번 거쳤나: 같은 사람이 두 번 그린 판(3~5명 방)은 '6번', 아니면 '4명'. */
+const hops = (names) => (new Set(names).size < names.length ? names.length + '번' : names.length + '명');
+const byWho = (names) => { const k = new Set(names).size; return k < names.length ? `${k}명이 ${names.length}번` : `${names.length}명이`; };
 /* 판 끝: 처음 말과 끝 말을 나란히. 결과 공개의 웃음 포인트. */
-const punch = (w0, w1, n, hide) => `<div class="punch" id="endl"${hide ? ' hidden' : ''}><p class="p0"><small>처음</small>${esc(w0)}</p><p class="p1"><small>${n}명 거치니까</small><b>${esc(w1)}</b></p></div>`;
+const punch = (w0, w1, n, hide) => `<div class="punch" id="endl"${hide ? ' hidden' : ''}><p class="p0"><small>처음</small>${esc(w0)}</p><p class="p1"><small>${n} 거치니까</small><b>${esc(w1)}</b></p></div>`;
 const dotsHTML = (k) => `<div class="dots" aria-hidden="true">${Array.from({ length: MAX }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>`;
 
 /* 이미 그린 판이 다시 왔을 때: 다른 친구에게 넘기게. 폰 하나로 돌려 하는 경우를 위해 "그냥 그리기"는 남긴다. */
@@ -374,9 +377,9 @@ function passed(code, auto) {
 /* ---------- 결과 ---------- */
 const TPL = [['반전 한 컷', '그릴 말 → 첫 그림 → 꺾인 그림'], ['원래 뭐였게?', '꺾인 그림 먼저, 정답은 나중에'], ['웹툰 스크롤', '위에서 아래로 내려 읽다가 꺾인 칸에서 멈춤']];
 function reveal() {
-  const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)];
+  const n = chain.t.length, W = [chain.p, ...chain.t.slice(1).map((x) => x.g)], NM = chain.t.map((x) => x.n), HP = hops(NM);
   let j = n > 1 ? 1 : 0, tpl = 1, made = null, gen = 0, vurl = '';
-  const mine = ss.get('ended') === location.hash.slice(3), resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${n}명) 눌러서 봐`;
+  const mine = ss.get('ended') === location.hash.slice(3), resText = `결과 나왔다 ㅋㅋ ${W[0]} → ${W[n - 1]} (${HP}) 눌러서 봐`;
   const PRI = mine ? 'btn' : 'btn ghost';
   /* 실시간 방에서 영상을 만들러 왔으면 방으로 돌아갈 길을 남긴다. */
   const bk = (ss.get('backRoom') || '').split('|'), back = bk[1] === location.hash.slice(3) ? bk[0] : '';
@@ -386,11 +389,11 @@ function reveal() {
   const steps = chain.t.map((x, i) => `<div class="step" data-k="${i}"${flip && i > 0 ? ' hidden' : ''}>${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p><button class="pick" type="button" data-j="${i}" aria-pressed="${i === j}" aria-label="“${esc(x.g)}”에서 꺾인 걸로 영상 만들기">이 반전으로</button></div>`}
     <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="badge twist" data-p="${i}"${i === j && i > 0 ? '' : ' hidden'}>여기서 꺾임</span><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure></div>`).join('');
   const tellBtn = (cls) => (mine ? `<button class="${cls}" id="tell" type="button">같이 한 단톡방에 결과 올리기</button>` : '');
-  const album = `<section class="album start${flip ? ' flipping' : ''}">${flip ? '' : `<h2>그린 순서<span>${n}명</span></h2>`}<div class="toon${flip ? ' rv' : ''}"><p class="gut first"><span><small>${flip ? `${esc(jo(chain.t[0].n, '이', '가'))} 받은 ` : ''}제시어</small><b>${esc(W[0])}</b></span></p>${steps}<p class="gut end" id="endl"${flip ? ' hidden' : ''}><b>${n}명 거치니까 이렇게 됨</b></p></div></section>`;
+  const album = `<section class="album start${flip ? ' flipping' : ''}">${flip ? '' : `<h2>그린 순서<span>${HP}</span></h2>`}<div class="toon${flip ? ' rv' : ''}"><p class="gut first"><span><small>${flip ? `${esc(jo(chain.t[0].n, '이', '가'))} 받은 ` : ''}제시어</small><b>${esc(W[0])}</b></span></p>${steps}<p class="gut end" id="endl"${flip ? ' hidden' : ''}><b>${HP} 거치니까 이렇게 됨</b></p></div></section>`;
   const fbar = flip ? `<div class="livebar" id="fbar"><div class="lrow"><button class="btn" id="fnx" type="button">다음 장 · 2 / ${n}</button></div><button class="txt" id="fall" type="button">끝까지 한 번에</button></div>` : '';
-  show(`${top(`결과 · ${n}명`)}
-  ${flip ? `<p class="kick">${n}명이 이어 그린 결과</p>${album}${fbar}<div id="after" hidden>` : ''}
-  <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${n}명 거치니까</span><b>${esc(W[n - 1])}</b></p>
+  show(`${top(`결과 · ${HP}`)}
+  ${flip ? `<p class="kick">${byWho(NM)} 이어 그린 결과</p>${album}${fbar}<div id="after" hidden>` : ''}
+  <p class="title"><span>${esc(jo(W[0], '이', '가'))} ${HP} 거치니까</span><b>${esc(W[n - 1])}</b></p>
   ${mine ? (n > 1 ? '' : tellBtn('btn')) : `<a class="btn" id="new" href="${esc(HOME)}">나도 친구들이랑 해 보기</a>`}
   ${n > 1 ? `<div id="vid">
     <canvas role="img" class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기: ${esc(W[0])}에서 ${esc(W[n - 1])}까지"></canvas>
@@ -418,7 +421,7 @@ function reveal() {
     const nw = $('#new'); if (nw) nw.addEventListener('click', () => track('new-from-result'));
     if (n < 2) return;
     const stage = $('#stage'), sctx = stage.getContext('2d'); let t0 = performance.now(), render = scene(chain, j, tpl);
-    const cap = () => (tpl === 1 ? '이게 원래 뭐였게? 댓글로 맞혀 봐 ㅋㅋ' : tpl === 2 ? `${jo(W[0], '이', '가')} ${n}명 거치니까 ${W[n - 1]} 됨 ㅋㅋ` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐`) + ` #말되냐 #이어그리기 ${SHORT}`;
+    const cap = () => (tpl === 1 ? '이게 원래 뭐였게? 댓글로 맞혀 봐 ㅋㅋ' : tpl === 2 ? `${jo(W[0], '이', '가')} ${HP} 거치니까 ${W[n - 1]} 됨 ㅋㅋ` : `${jo(W[j - 1], '이', '가')} ${W[j]} 됨 ㅋㅋ 너도 이어그려 봐`) + ` #말되냐 #이어그리기 ${SHORT}`;
     const copyCap = () => { try { navigator.clipboard.writeText(cap()).catch(() => {}); } catch {} };
     const sv = $('#sv'), dl = $('#dl'), st = $('#st');
     /* 결과가 열리면 영상을 미리 만들어 둔다. 형식이나 반전을 바꾸면 하던 걸 버리고 다시 만든다. */
@@ -556,9 +559,9 @@ function scene(c, j, tpl) {
     },
     /* 원래 뭐였게?: 꺾인 그림을 첫 프레임부터 보여 주고 3초 세며 댓글로 맞히게 한 뒤 정답, 두 장 나란히 */
     (t) => {
-      if (t < 3600) { head(`${n}명이 이어 그림`); cap('이게 원래 뭐였게?'); frame(t, { i: b }); if (t >= 1000) count(t, 1000); }
+      if (t < 3600) { head(`${byWho(N)} 이어 그림`); cap('이게 원래 뭐였게?'); frame(t, { i: b }); if (t >= 1000) count(t, 1000); }
       else if (t < 5800) { head(a === 0 ? '제시어' : by(a, '읽은 말')); cap(`정답: ${Wd[a]}`); frame(t, { i: a, pr: p(t, 3600, 4800), punch: 3600 }); }
-      else if (t < 6800) { head(`${n}명이 이어 그림`); cap(`${Wd[a]} → ${Wd[b]}`, 22); pair(t, a, b, Wd[a], Wd[b], 5800); sub(`${jo(N[b], '은', '는')} 이걸 ‘${Wd[b]}’로 읽음`); }
+      else if (t < 6800) { head(`${byWho(N)} 이어 그림`); cap(`${Wd[a]} → ${Wd[b]}`, 22); pair(t, a, b, Wd[a], Wd[b], 5800); sub(`${jo(N[b], '은', '는')} 이걸 ‘${Wd[b]}’로 읽음`); }
       else endCard(t, a, b, Wd[a], Wd[b]);
     },
     /* 웹툰 스크롤: 칸을 세로로 이어 붙이고 위에서 아래로 내려 읽는다. 꺾인 칸에서 멈춰 "여기서 꺾임", 마지막 칸에서 멈춘 뒤 끝 장면.
@@ -572,13 +575,13 @@ function scene(c, j, tpl) {
       let cur = 0; for (let i = 0; i < n; i++) if (Math.abs(y(at(i)) + H / 2 - 210) < Math.abs(y(at(cur)) + H / 2 - 210)) cur = i;
       head(`${cur + 1} / ${n} · ${N[cur]}`);
       X.save(); X.beginPath(); X.rect(0, 88, 270, SAFE[1] - 88); X.clip();
-      txt(`${Wd[0]}, ${n}명 거치면?`, 20, y(22), 24, HEAVY, INK, 230, 'left', 14);
+      txt(`${Wd[0]}, ${hops(N)} 거치면?`, 20, y(22), 24, HEAVY, INK, 230, 'left', 14);
       for (let i = 0; i < n; i++) {
         const py = y(at(i)); if (py > SAFE[1] || py + H + G < 88) continue;
         const twist = i === b && t >= 2150;
         frame(t, { box: { x: 20, y: py, w: 230, h: H }, i, label: `${String(i + 1).padStart(2, '0')} ${N[i]}`, tag: twist ? '여기서 꺾임' : null, punch: i === b ? 2150 : null });
         if (i < n - 1) { txt('다음 사람 눈엔', 20, py + H + 28, 11, MED, MUTE, 230, 'left', 9); txt(`“${Wd[i + 1]}”`, 20, py + H + 54, 20, HEAVY, INK, 230, 'left', 12); }
-        else txt(`${n}명 거치니까 이렇게 됨`, 20, py + H + 26, 15, HEAVY, INK, 230, 'left', 11);
+        else txt(`${hops(N)} 거치니까 이렇게 됨`, 20, py + H + 26, 15, HEAVY, INK, 230, 'left', 11);
       }
       /* 창 위아래 가장자리는 흰색으로 흐리게: 칸이 잘리지 않고 스크롤되어 들어오고 나가는 느낌 */
       if (sc > 0) { const g = X.createLinearGradient(0, 88, 0, 102); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); X.fillStyle = g; X.fillRect(0, 88, 270, 14); }
@@ -588,7 +591,7 @@ function scene(c, j, tpl) {
   ];
   const render = (ctx, t) => { X = ctx; const K = ctx.canvas.width / 270; ctx.setTransform(K, 0, 0, K, 0, 0); ctx.globalAlpha = 1; bg(t); fill[tpl](t); ctx.setTransform(1, 0, 0, 1, 0, 0); };
   /* 캔버스 글자는 한글 글꼴 조각을 스스로 받지 않는다. 쓸 글자를 미리 받아 둔다. */
-  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 이게 원래 뭐였게? 정답: 이걸 그리면? 다음 사람 눈엔? 다음 차례 · 읽은 말 그림 제시어 명이 이어 그림 거치면? 거치니까 이렇게 됨 거침 여기서 꺾임 앞 그림만 보고 20초 안에 이어 그리기 은는이가 이걸 로 읽음 0123456789/,→“”‘’'].join(' ');
+  const all = [...Wd, ...N, SHORT, '말되냐 말 됨 이게 원래 뭐였게? 정답: 이걸 그리면? 다음 사람 눈엔? 다음 차례 · 읽은 말 그림 제시어 명이 번 이어 그림 거치면? 거치니까 이렇게 됨 거침 여기서 꺾임 앞 그림만 보고 20초 안에 이어 그리기 은는이가 이걸 로 읽음 0123456789/,→“”‘’'].join(' ');
   render.fonts = document.fonts ? Promise.all([HEAVY, BOLD, MED].map((f) => document.fonts.load(f(20), all))).catch(() => {}) : Promise.resolve();
   return render;
 }
@@ -620,6 +623,8 @@ async function record(render, prog, stale = () => false) {
 const TITLE0 = document.title;
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081', 'wss://broker.hivemq.com:8884/mqtt'];
 const LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
+/* 판 길이는 최소 6: 3~5명이면 한 바퀴를 넘겨 더 돈다(짧으면 말이 꼬일 틈이 없다). 시험에선 ?len=으로 줄인다. */
+const LEN_MIN = (TEST && +Q.get('len')) || 6;
 const te = new TextEncoder(), td = new TextDecoder();
 const cat = (...ps) => { let n = 0; for (const x of ps) n += x.length; const u = new Uint8Array(n); let o = 0; for (const x of ps) { u.set(x, o); o += x.length; } return u; };
 const rid = (n = 8) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
@@ -741,7 +746,7 @@ function liveRoom(code) {
     if (H.ph !== 'lobby' || H.ps.length < LIVE_MIN) return;
     track('live-start-' + H.ps.length);
     H.gid = rid(4); H.ord = H.ps.map((p) => p.id); H.r = 0; H.sub = {}; H.sh = { c: 0, k: 0 }; H.lol = [];
-    H.R = Math.min(H.ord.length, RMAX);
+    H.R = Math.max(Math.min(H.ord.length, RMAX), Math.min(LEN_MIN, RMAX));
     H.ch = H.ord.map(() => ({ p: rndWord(), t: [] }));
     H.ph = 'play'; H.dl = Date.now() + (PRE + SEC + 4) * 1000;
     cast();
@@ -749,7 +754,7 @@ function liveRoom(code) {
   function advance() {
     const N = H.ord.length, nm = (id) => (H.ps.find((p) => p.id === id) || { n: '익명' }).n;
     H.ord.forEach((id, p) => {
-      const c = (p - H.r + N) % N, ch = H.ch[c], prev = ch.t[H.r - 1], got = H.sub[id];
+      const c = (((p - H.r) % N) + N) % N, ch = H.ch[c], prev = ch.t[H.r - 1], got = H.sub[id];
       if (got) ch.t.push({ n: nm(id), g: H.r ? got.g || (prev ? prev.g || ch.p : ch.p) : '', s: got.s });
       else ch.t.push({ n: nm(id), g: H.r ? (prev && prev.g) || ch.p : '', s: prev ? prev.s : [] });
     });
@@ -852,6 +857,8 @@ function liveRoom(code) {
 
   /* 상태 줄이 없는 화면(그리기·맞히기)에선 위에 띠로 띄운다. 방장이 나가면 처음으로 갈 길을 준다. */
   function status(t, out2) {
+    /* 방을 떠난 뒤(영상 화면 등) 끊김 알림이 남지 않게 */
+    if (ended) return;
     sticky = t; const el = app.querySelector('#cs'); if (el) el.textContent = t;
     let b = document.getElementById('rbn');
     if (!t || el) { if (b) b.remove(); return; }
@@ -924,7 +931,7 @@ function liveRoom(code) {
   function turn(key) {
     if (view.startsWith(key)) return;
     view = key;
-    const N = S.ord.length, p = S.ord.indexOf(me), c = (p - S.r + N) % N, ch = S.ch[c];
+    const N = S.ord.length, p = S.ord.indexOf(me), c = (((p - S.r) % N) + N) % N, ch = S.ch[c];
     const lim = () => Math.max(3, Math.min(SEC, left() - 1));
     if (S.r === 0) {
       /* 방장이 누르는 순간 다른 앱에 가 있던 친구도 따라올 수 있게 3초 세고, 그동안 제시어를 미리 보여 준다. */
@@ -1005,7 +1012,7 @@ function liveRoom(code) {
     const steps = ch.t.map((x, i) => `<div class="step" data-k="${i}"${i > k ? ' hidden' : ''}>${i === 0 ? '' : `<div class="gut"><p><small>${esc(jo(x.n, '이', '가'))} 보기엔</small><b>“${esc(x.g)}”</b></p></div>`}
       <figure class="panel"><div class="frame"><canvas role="img" class="th" data-i="${i}" aria-label="${esc(x.n)}의 그림"></canvas><span class="who"><b>${String(i + 1).padStart(2, '0')}</b>${esc(x.n)}</span></div></figure></div>`).join('');
     show(`${topPlain(`결과 공개 · ${c + 1} / ${N}판`)}
-    <div class="toon live rv" aria-live="polite"><p class="gut first"><span><small>${esc(jo(ch.t[0].n, '이', '가'))} 받은 제시어</small><b>${esc(ch.p)}</b></span></p>${steps}${punch(ch.p, (ch.t[R - 1] || {}).g || ch.p, R, k < R - 1)}</div>
+    <div class="toon live rv" aria-live="polite"><p class="gut first"><span><small>${esc(jo(ch.t[0].n, '이', '가'))} 받은 제시어</small><b>${esc(ch.p)}</b></span></p>${steps}${punch(ch.p, (ch.t[R - 1] || {}).g || ch.p, hops(ch.t.map((x) => x.n)), k < R - 1)}</div>
     <div class="livebar"><div class="lrow"><button class="lolb" id="lb" type="button">ㅋㅋㅋ<span id="lc"></span></button>${isHost ? '<button class="btn" id="nx" type="button">다음 장</button>' : '<p class="hint">방장이 한 장씩 넘기는 중</p>'}</div>${csLine()}</div>`, () => {
       $('#lb').onclick = laugh;
       if (isHost) $('#nx').onclick = () => next(false);
@@ -1057,7 +1064,7 @@ async function route() {
   else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, jo, scene, SAFE, TWIST, SEASON, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, jo, hops, byWho, scene, SAFE, TWIST, SEASON, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }
