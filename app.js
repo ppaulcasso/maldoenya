@@ -659,7 +659,7 @@ function scene(c, j, tpl) {
 const FPS = 30;
 async function recordFast(render, prog, stale) {
   if (!window.VideoEncoder || TEST && Q.get('live')) return null;
-  const mb = await import(new URL('vendor/mediabunny-mp4.mjs?v=30', HOME).href);
+  const mb = await import(new URL('vendor/mediabunny-mp4.mjs?v=31', HOME).href);
   if (!(await mb.canEncodeVideo('avc', { width: 720, height: 1280, bitrate: 5e6 }))) return null;
   if (document.fonts) await document.fonts.ready;
   if (render.fonts) await render.fonts;
@@ -718,7 +718,8 @@ async function recordLive(render, prog, stale = () => false) {
    우리 서버는 없다. 공개 MQTT 중계를 빌려 방 안의 폰 하나(진행 폰)가 판을 들고, 나머지는 그 폰에 그림을 보낸다.
    방 주소 #r=<중계 번호 1자리><방 이름>. 그림은 중계를 지나가기만 하고 어디에도 남기지 않는다(retain 안 씀). */
 const TITLE0 = document.title;
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081', 'wss://broker.hivemq.com:8884/mqtt'];
+/* 두 중계에 동시에 붙는다(test.mosquitto.org는 2026-12-17에 14번 중 14번 안 붙어서 뺐다). */
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
 /* 판 길이는 최소 6: 3~5명이면 한 바퀴를 넘겨 더 돈다(짧으면 말이 꼬일 틈이 없다). 시험에선 ?len=으로 줄인다. */
 const LEN_MIN = (TEST && +Q.get('len')) || 6;
@@ -733,7 +734,7 @@ async function unzip(b) { return JSON.parse(td.decode(b[0] === 0x7a ? await pipe
 
 /* MQTT 3.1.1 중 꼭 필요한 것만: 접속, 구독, QoS0 발행, 핑. 끊기면 다시 잇는다. */
 function mqtt(url, subs, onMsg, onUp, onDown) {
-  let ws = null, buf = new Uint8Array(0), alive = true, ping = 0, retry = 0, up = false, timer = 0, rx = Date.now();
+  let ws = null, buf = new Uint8Array(0), alive = true, ping = 0, retry = 0, up = false, timer = 0, wd = 0, rx = Date.now();
   const str = (x) => { const b = te.encode(x); return cat(new Uint8Array([b.length >> 8, b.length & 255]), b); };
   const rl = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; o.push(d); } while (n); return new Uint8Array(o); };
   const pk = (h, body) => cat(new Uint8Array([h]), rl(body.length), body);
@@ -743,6 +744,8 @@ function mqtt(url, subs, onMsg, onUp, onDown) {
     let s; try { s = ws = new WebSocket(url, ['mqtt']); } catch { later(); return; }
     /* 처리기는 자기 소켓 것만: 닫히는 중인 옛 소켓이 새 소켓의 핑·상태를 지우지 않게 */
     s.binaryType = 'arraybuffer'; buf = new Uint8Array(0); rx = Date.now();
+    /* 걸었는데 5초 안에 구독까지 안 끝나면(중계가 대답 없음) 끊고 다시 건다 */
+    clearTimeout(wd); wd = setTimeout(() => { if (ws !== s || up) return; ws = null; clearInterval(ping); try { s.close(); } catch {} later(); }, 5000);
     s.onopen = () => { if (ws === s) s.send(pk(0x10, cat(str('MQTT'), new Uint8Array([4, 2, 0, 30]), str('md' + rid(10))))); };
     s.onmessage = (e) => { if (ws !== s) return; rx = Date.now(); buf = cat(buf, new Uint8Array(e.data)); parse(); };
     s.onclose = () => { if (ws !== s) return; clearInterval(ping); if (up) { up = false; if (onDown) onDown(); } later(); };
@@ -763,7 +766,7 @@ function mqtt(url, subs, onMsg, onUp, onDown) {
         /* 10초마다 핑. 25초 동안 아무것도 안 오면(망 전환, 백그라운드 뒤) 열린 척하는 소켓을 닫고 다시 잇는다. */
         clearInterval(ping);
         ping = setInterval(() => { if (Date.now() - rx > 25000) { try { ws.close(); } catch {} return; } try { ws.send(new Uint8Array([0xc0, 0])); } catch {} }, 10000);
-      } else if (type === 9) { up = true; if (onUp) onUp(); }
+      } else if (type === 9) { up = true; clearTimeout(wd); if (onUp) onUp(); }
       else if (type === 3) { const tl = (body[0] << 8) | body[1]; let off = 2 + tl; if ((h >> 1) & 3) off += 2; onMsg(td.decode(body.subarray(2, 2 + tl)), body.slice(off)); }
     }
   }
@@ -772,7 +775,21 @@ function mqtt(url, subs, onMsg, onUp, onDown) {
     pub(topic, bytes) { if (!up) return false; try { ws.send(pk(0x30, cat(str(topic), bytes))); return true; } catch { return false; } },
     get up() { return up; },
     kick() { retry = 0; if (ws && ws.readyState === 1 && Date.now() - rx > 15000) { const old = ws; ws = null; clearInterval(ping); if (up) { up = false; if (onDown) onDown(); } try { old.close(); } catch {} } open(); },
-    close() { alive = false; clearTimeout(timer); clearInterval(ping); try { ws.send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
+    close() { alive = false; clearTimeout(timer); clearTimeout(wd); clearInterval(ping); try { ws.send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
+  };
+}
+
+/* 중계 하나가 죽어도 이미 보낸 초대 링크로 만나야 한다: 모든 중계에 같이 붙어 같은 말을 양쪽에 보내고, 두 번 온 말은 번호(앞 8바이트)로 한 번만 받는다. */
+function relay(urls, subs, onMsg, onUp, onDown) {
+  const got = new Set(), any = () => cs.some((c) => c.up);
+  const cs = urls.map((u) => mqtt(u, subs, (t, b) => {
+    if (b.length < 9) return; const id = String.fromCharCode(...b.subarray(0, 8)); if (got.has(id)) return;
+    got.add(id); if (got.size > 600) got.delete(got.values().next().value);
+    onMsg(t, b.slice(8));
+  }, () => onUp(cs.filter((c) => c.up).length === 1), () => { if (!any()) onDown(); }));
+  return {
+    pub(topic, bytes) { const m = cat(crypto.getRandomValues(new Uint8Array(8)), bytes); return cs.map((c) => c.pub(topic, m)).some(Boolean); },
+    get up() { return any(); }, kick() { cs.forEach((c) => c.kick()); }, close() { cs.forEach((c) => c.close()); },
   };
 }
 
@@ -799,7 +816,7 @@ function liveRoom(code) {
   if (room && room.code === code) return;
   leaveRoom();
   loadKakao();
-  const bi = (+code[0] || 0) % BROKERS.length, base = 'maldoenya/v1/' + code.slice(1), TA = base + '/a', TH = base + '/h';
+  const base = 'maldoenya/v2/' + code.slice(1), TA = base + '/a', TH = base + '/h';
   /* 누가 누군지는 localStorage에: 카톡 창을 닫았다 링크로 다시 와도 그 자리 */
   let me = store.get('me:' + code) || ss.get('me:' + code); if (!me) me = rid(6); store.set('me:' + code, me);
   const fresh = ss.get('fresh:' + code) === me; if (fresh) ss.set('fresh:' + code, '');
@@ -995,9 +1012,9 @@ function liveRoom(code) {
     render();
   }
   let q = Promise.resolve();
-  const conn = mqtt(BROKERS[bi], [TA, TH], (t, b) => {
+  const conn = relay(BROKERS, [TA, TH], (t, b) => {
     q = q.then(() => unzip(b)).then((m) => (t === TH ? onH(m) : onA(m))).catch(() => {});
-  }, () => { upAt = Date.now(); lastHost = Date.now(); status(''); if (isHost) cast(); else { hello(); pendAt = 0; resend(); } }, () => status('연결이 끊겼어요. 다시 잇는 중…'));
+  }, (first) => { if (first) { upAt = Date.now(); lastHost = Date.now(); } status(''); if (isHost) cast(); else { hello(); pendAt = 0; resend(); } }, () => status('연결이 끊겼어요. 다시 잇는 중…'));
   /* 창을 닫거나 영상 만들러 갈 때 한마디 남긴다: 명단에서 바로 빠지고, 진행 폰이었으면 다음 폰이 바로 든다. 압축 없이 바로 보낸다. */
   const bye = () => { try { if (!conn.up) return; conn.pub(isHost ? TA : TH, te.encode(JSON.stringify(isHost ? { k: 'bye', id: me, host: me, v: H.v } : { k: 'bye', id: me }))); } catch {} };
   window.addEventListener('pagehide', bye);
@@ -1040,13 +1057,6 @@ function liveRoom(code) {
     wake();
   };
   wake(); document.addEventListener('visibilitychange', vis);
-  /* 방을 막 연 폰의 첫 중계가 안 열리면 다음 중계로 방을 옮긴다(아직 아무도 안 들어왔을 때만). */
-  if (fresh) setTimeout(() => {
-    if (conn.up || room !== R || bi >= BROKERS.length - 1 || !isHost || H.ps.length > 1 || H.ph !== 'lobby') return;
-    const nc = String(bi + 1) + code.slice(1);
-    store.set('me:' + nc, me); ss.set('fresh:' + nc, me); track('live-broker-' + (bi + 1));
-    location.replace('#r=' + nc);
-  }, 7000);
 
   /* 상태 줄이 없는 화면(그리기·맞히기)에선 위에 띠로 띄운다. */
   function status(t) {
@@ -1084,7 +1094,7 @@ function liveRoom(code) {
   function told(r) {
     const b = $('#copied'); if (!b || r === 'abort') return;
     if (r === false) { status('아래 글을 길게 눌러 복사해 단톡방에 붙여 넣어 주세요.'); return; }
-    b.innerHTML = r === true ? `<b>방 링크 복사됨</b><span>${inApp === 'kakao' ? '단톡방에 붙여 넣고, 올라간 링크를 눌러 다시 들어오면 돼요' : '단톡방에 붙여 넣으면 돼요'}</span>` : '<b>초대 보냈어요</b><span>친구가 링크를 누르면 여기 이름이 떠요</span>';
+    b.innerHTML = r === true ? `<b>방 링크 복사됨</b><span>${inApp ? '단톡방에 붙여 넣고, 올라간 링크를 눌러 다시 들어오면 돼요' : '단톡방에 붙여 넣으면 돼요'}</span>` : '<b>초대 보냈어요</b><span>친구가 링크를 누르면 여기 이름이 떠요</span>';
     b.hidden = false;
   }
   /* 대기실: 누구나 같은 화면. 모이면 누구나 시작을 누른다. */
