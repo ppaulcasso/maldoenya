@@ -49,7 +49,8 @@ function drawOn(shapes) {
 }
 const set = (sel, v) => { const el = q(sel); el.value = v; el.dispatchEvent(new (W().Event)('input', { bubbles: true })); };
 const click = (sel) => q(sel).click();
-const rename = (name) => { if (name) { click('#nmc'); set('#nm', name); } };
+/* 첫 화면엔 이름 줄이 없다(2026-12-16): 그땐 기기에 바로 적는다 */
+const rename = (name) => { if (!name) return; if (q('#nmc')) { click('#nmc'); set('#nm', name); } else { W().localStorage.setItem('name', name); W().localStorage.setItem('autoName', ''); } };
 async function firstTurn(name = '하나', word = '개미핥기') {
   rename(name); click('#go'); await until(() => q('#pad'));
   if (word) { click('#own'); set('#cw', word); }
