@@ -257,3 +257,7 @@ h1,.word,.title b,.gut b,.ends b,.kick{overflow-wrap:anywhere}
 .mine.wt p b{font-weight:900}
 .mine.wt p span{font-size:14px;font-weight:500;letter-spacing:-.01em;margin-top:4px}
 @media (prefers-reduced-motion:reduce){.rcv .frame{transition:none}}
+/* 2026-12-16 v29: 초대를 보낸 뒤 할 일 한 상자 */
+.copied{margin:16px 0 0;padding:14px 16px;border:1.5px solid var(--ink);border-radius:14px;word-break:keep-all}
+.copied b{display:block;font-size:17px;font-weight:900;letter-spacing:-.04em}
+.copied span{display:block;margin-top:3px;font-size:14px;line-height:1.5;color:#404040}

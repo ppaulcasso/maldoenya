@@ -3,6 +3,9 @@
 {
 /* 측정: GoatCounter 사이트 코드를 넣으면 익명 이벤트 수만 보낸다(쿠키·개인정보 없음). 비우면 아무것도 안 보낸다. */
 const GOATCOUNTER = '';
+/* 카톡 공유: 카카오 개발자 앱의 JavaScript 키. 앱 설정 > 플랫폼 > Web 사이트 도메인에 https://ppaulcasso.github.io 를 등록해야 한다.
+   넣으면 방 초대가 '카톡으로 친구 부르기' 한 번(카톡 채팅방 고르기)으로 끝난다. 비우면 공유 창이나 복사로. */
+const KAKAO_KEY = '';
 const Q = new URLSearchParams(location.search), TEST = Q.has('test');
 const MAX = 8, SEC = (TEST && +Q.get('sec')) || 20, MIN_END = 3, T = 8000, SZ = 255;
 /* 반전이 나오는 제시어: 글자 그대로 그리면 다른 그림이 되는 말(관용구, 쪼개 읽히는 낱말, 줄임말). 이쪽이 먼저 나온다. */
@@ -231,7 +234,7 @@ function home() {
   </figure>
   <p class="lead">옆 사람 그림만 보고 이어 그리는 단톡방 게임. 로그인 없이 ${LIVE_MIN}~${MAX}명.</p>
   <button class="btn" id="live" type="button">친구들이랑 지금 하기</button>
-  <button class="txt" id="go" type="button">한 명씩 링크로 넘기기</button>`, () => { $('#go').onclick = start; $('#live').onclick = newRoom; });
+  <button class="txt" id="go" type="button">한 명씩 링크로 넘기기</button>`, () => { loadKakao(); $('#go').onclick = start; $('#live').onclick = newRoom; });
 }
 
 function start() {
@@ -361,10 +364,41 @@ function already(code) {
     $('#anyway').onclick = () => { track('already-anyway'); received(code, true); };
   });
 }
-async function copy(s, btn) {
-  try { await navigator.clipboard.writeText(s); if (btn) { const o = btn.textContent; btn.textContent = '복사했어요'; setTimeout(() => (btn.textContent = o), 1600); } return true; }
-  catch { const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } return false; }
+/* 복사: 클립보드 API가 막힌 앱 안 브라우저(카톡 등)를 위해 예전 방식(execCommand)으로 한 번 더. 둘 다 안 되면 글상자를 띄운다. */
+function oldCopy(s) {
+  const t = document.createElement('textarea'); t.value = s; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, s.length); let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); return ok;
 }
+async function copy(s, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(s); ok = true; } catch { ok = oldCopy(s); }
+  if (ok) { if (btn) { const o = btn.textContent; btn.textContent = '복사했어요'; setTimeout(() => { if (btn.textContent === '복사했어요') btn.textContent = o; }, 1600); } return true; }
+  const box = $('#urlbox'); if (box) { box.hidden = false; box.value = s; box.select(); } return false;
+}
+/* 카톡 공유(키가 있을 때만 SDK를 받는다). 누르는 순간 바로 보내야 해서 미리 받아 둔다. */
+let kkLoad = null;
+function loadKakao() {
+  if (!KAKAO_KEY || kkLoad) return kkLoad;
+  kkLoad = new Promise((res) => {
+    const sc = document.createElement('script'); sc.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
+    sc.integrity = 'sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka'; sc.crossOrigin = 'anonymous';
+    sc.onload = () => { try { if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_KEY); res(true); } catch { res(false); } };
+    sc.onerror = () => res(false); document.head.appendChild(sc);
+  });
+  return kkLoad;
+}
+const kakaoOn = () => { try { return !!(window.Kakao && window.Kakao.isInitialized() && window.Kakao.Share); } catch { return false; } };
+/* 방 초대 보내기. 카톡 SDK가 있으면 카톡 채팅방 고르기, 없으면 공유 창, 그것도 없으면 문구까지 복사. 돌려주는 값: 'kakao' | 'shared' | 'abort' | true(복사) | false */
+async function invite(code, text, btn) {
+  const url = HOME + '#r=' + code;
+  if (kakaoOn()) {
+    /* 카톡 링크는 # 뒤가 빠질 수 있어 방 번호를 ?r= 로 보낸다(route가 #r= 로 바꾼다) */
+    const link = { mobileWebUrl: HOME + '?r=' + code, webUrl: HOME + '?r=' + code };
+    try { window.Kakao.Share.sendDefault({ objectType: 'feed', content: { title: text, description: '앞사람 그림만 보고 맞혀서 이어 그리기. 로그인 없이 바로.', imageUrl: HOME.replace(/\/$/, '') + '/og.png', link }, buttons: [{ title: '같이 그리기', link }] }); return 'kakao'; } catch {}
+  }
+  return shareLink(url, text, btn);
+}
+const inviteLabel = (ok) => (ok ? '한 명 더 부르기' : kakaoOn() ? '카톡으로 친구 부르기' : navigator.share ? '단톡방에 방 링크 보내기' : '방 링크 복사하기');
 
 /* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
 function passed(code, auto) {
@@ -693,6 +727,8 @@ const toChain = (c) => ({ p: c.p, e: true, s: nowMin(), t: c.t.map((x) => ({ n: 
 function newRoom() {
   track('live-new');
   const code = '0' + rid(8), me = rid(6);
+  /* '친구들이랑 지금 하기'를 누른 그 손길로 바로 초대를 보낸다(카톡이면 문구가 복사돼 있다). 방은 그사이 열린다. */
+  invite(code, '말되냐 방 열었다 ㅋㅋ 눌러서 같이 그리자').then((r) => { ss.set('invited:' + code, String(r)); if (room && room.code === code) room.invited(r); });
   /* 지난 방 기록은 새 방을 열 때 지운다(localStorage가 쌓이지 않게) */
   try { Object.keys(localStorage).filter((k) => /^(room|me|host):/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
   store.set('me:' + code, me); ss.set('fresh:' + code, me);
@@ -706,6 +742,7 @@ function newRoom() {
 function liveRoom(code) {
   if (room && room.code === code) return;
   leaveRoom();
+  loadKakao();
   const bi = (+code[0] || 0) % BROKERS.length, base = 'maldoenya/v1/' + code.slice(1), TA = base + '/a', TH = base + '/h';
   /* 누가 누군지는 localStorage에: 카톡 창을 닫았다 링크로 다시 와도 그 자리 */
   let me = store.get('me:' + code) || ss.get('me:' + code); if (!me) me = rid(6); store.set('me:' + code, me);
@@ -985,17 +1022,27 @@ function liveRoom(code) {
     if (S.ph === 'show') return showTime();
     if (S.ph === 'end') return endList();
   }
+  /* 초대 문구: 들어와 있는 친구 이름을 보여 줘야 누르고 싶어진다 */
+  const inviteMsg = () => { const ns = S ? S.ps.map((p) => p.n) : []; return ns.length > 1 ? `말되냐 하는 중 ㅋㅋ ${ns.slice(0, 3).join('·')}${ns.length > 3 ? ` 외 ${ns.length - 3}명` : ''} 들어와 있음. 눌러서 같이 그리자` : '말되냐 방 열었다 ㅋㅋ 눌러서 같이 그리자'; };
+  /* 보낸 뒤 할 일을 한 상자로: 카톡 안에선 복사 → 붙여 넣기 → 올라간 링크로 다시 들어오기 */
+  function told(r) {
+    const b = $('#copied'); if (!b || r === 'abort') return;
+    if (r === false) { status('아래 글을 길게 눌러 복사해 단톡방에 붙여 넣어 주세요.'); return; }
+    b.innerHTML = r === true ? `<b>방 링크 복사됨</b><span>${inApp === 'kakao' ? '단톡방에 붙여 넣고, 올라간 링크를 눌러 다시 들어오면 돼요' : '단톡방에 붙여 넣으면 돼요'}</span>` : '<b>초대 보냈어요</b><span>친구가 링크를 누르면 여기 이름이 떠요</span>';
+    b.hidden = false;
+  }
   /* 대기실: 누구나 같은 화면. 모이면 누구나 시작을 누른다. */
   function lobby() {
     const n = S.ps.length, ok = n >= LIVE_MIN, k = 'lobby:' + S.gid;
     const list = `<ul class="ppl">${S.ps.map((p) => `<li${p.id === me ? ' class="me"' : ''}>${esc(p.n)}${p.id === me ? '<small>나</small>' : ''}</li>`).join('')}${Array.from({ length: Math.max(0, LIVE_MIN - n) }, () => '<li class="empty">빈자리</li>').join('')}</ul>`;
     const h1 = ok ? '다 모였으면 시작' : '친구들 부르기', stTxt = `${n}명으로 시작`, needTxt = ok ? '' : `${LIVE_MIN - n}명 더 오면 시작할 수 있어요`;
-    const invTxt = conn.up ? (ok ? '한 명 더 부르기' : '단톡방에 방 링크 던지기') : '연결하는 중…';
+    const invTxt = inviteLabel(ok);
     if (view === k) {
       $('#ppl').innerHTML = list; $('#cnt').textContent = `방 · ${n}명`; $('#lh').textContent = h1;
       const st = $('#st'); st.hidden = !ok; st.textContent = stTxt; if (!ok) st.disabled = true; else if (!st._t) st.disabled = false;
       $('#need').textContent = needTxt;
-      const inv = $('#inv'); inv.className = ok ? 'txt' : 'btn'; inv.disabled = !conn.up; if (inv.textContent !== '복사했어요') inv.textContent = invTxt;
+      const inv = $('#inv'); inv.className = ok ? 'txt' : 'btn'; if (inv.textContent !== '복사했어요') inv.textContent = invTxt;
+      const cp = $('#copied'); if (cp && n > 1) cp.hidden = true;
       return;
     }
     view = k;
@@ -1004,7 +1051,8 @@ function liveRoom(code) {
     <h1 id="lh">${h1}</h1>
     <p class="how">친구 그림만 보고 뭔지 맞혀서 이어 그려요. 끝에 다 같이 봐요.</p>
     <div id="ppl">${list}</div>
-    <button class="btn" id="st" type="button"${ok ? '' : ' disabled hidden'}>${stTxt}</button><button class="${ok ? 'txt' : 'btn'}" id="inv" type="button"${conn.up ? '' : ' disabled'}>${invTxt}</button><p class="hint c" id="need">${needTxt}</p>
+    <button class="btn" id="st" type="button"${ok ? '' : ' disabled hidden'}>${stTxt}</button><button class="${ok ? 'txt' : 'btn'}" id="inv" type="button">${invTxt}</button><p class="hint c" id="need">${needTxt}</p>
+    <div class="copied" id="copied" role="status" hidden></div>
     ${csLine()}<input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="방 링크">
     <p class="namerow"><label for="nm2">내 이름</label><input type="text" id="nm2" maxlength="8" autocomplete="nickname" enterkeyhint="done" value="${esc(myName(S.ps.filter((p) => p.id !== me).map((p) => p.n)))}"></p>`, () => {
       const nm = $('#nm2');
@@ -1012,12 +1060,10 @@ function liveRoom(code) {
       nm.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) nm.blur(); });
       $('#inv').onclick = async () => {
         track('live-invite');
-        const r = await shareLink(url, `말되냐 방 열었다 ㅋㅋ 들어와서 같이 그리자 (지금 ${S.ps.length}명)`, $('#inv'));
-        /* 카톡 안처럼 공유 창이 없으면: 붙여 넣은 뒤 그 링크로 다시 들어오면 된다(그사이 방은 다른 폰이 든다) */
-        if (r === true) status(inApp === 'kakao' ? '복사했어요. 단톡방에 붙여 넣고 그 링크로 다시 들어오면 돼요.' : '복사했어요. 단톡방에 붙여 넣으면 돼요.');
-        else if (r === false) status('아래 글을 길게 눌러 복사해 단톡방에 붙여 넣어 주세요.');
-        setTimeout(() => { const b = $('#inv'); if (b && b.textContent !== '복사했어요') b.textContent = S.ps.length >= LIVE_MIN ? '한 명 더 부르기' : '단톡방에 방 링크 던지기'; }, r === true ? 1700 : 0);
+        const r = await invite(code, inviteMsg(), $('#inv')); told(r);
+        setTimeout(() => { const b = $('#inv'); if (b && b.textContent !== '복사했어요') b.textContent = inviteLabel(S.ps.length >= LIVE_MIN); }, r === true ? 1700 : 0);
       };
+      const r0 = ss.get('invited:' + code); if (r0 && n < 2) told(r0 === 'true' ? true : r0 === 'false' ? false : r0);
       const st = $('#st');
       st.onclick = () => { st._t = 1; setTimeout(() => (st._t = 0), 3000); press(st, { k: 'go' }); };
     });
@@ -1160,7 +1206,7 @@ function liveRoom(code) {
     });
   }
 
-  const R = { code, end() { bye(); ended = true; clearTimeout(hiT); clearTimeout(svT); const b = document.getElementById('rbn'); if (b) b.remove(); ivs.forEach(clearInterval); window.removeEventListener('pagehide', bye); document.removeEventListener('visibilitychange', vis); if (wl) wl.release().catch(() => {}); document.title = TITLE0; conn.close(); } };
+  const R = { code, invited(r) { if (view.startsWith('lobby')) told(r); }, end() { bye(); ended = true; clearTimeout(hiT); clearTimeout(svT); const b = document.getElementById('rbn'); if (b) b.remove(); ivs.forEach(clearInterval); window.removeEventListener('pagehide', bye); document.removeEventListener('visibilitychange', vis); if (wl) wl.release().catch(() => {}); document.title = TITLE0; conn.close(); } };
   room = R;
   /* 방을 막 연 폰은 바로 판을 든다. 링크로 온 폰은 진행 폰 소식을 먼저 기다린다. */
   if (fresh) takeOver(null); else render();
@@ -1169,6 +1215,8 @@ function liveRoom(code) {
 }
 
 async function route() {
+  /* 카톡 공유로 온 링크(?r=방)는 #r= 로 바꿔 둔다 */
+  const qr = Q.get('r'); if (qr && /^\d[a-z0-9]{6,12}$/.test(qr) && !location.hash) history.replaceState(null, '', location.pathname + '#r=' + qr);
   const rm = location.hash.match(/^#r=(\d[a-z0-9]{6,12})$/);
   if (rm) { chain = null; liveRoom(rm[1]); return; }
   leaveRoom();
