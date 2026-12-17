@@ -301,7 +301,7 @@ function home() {
     <p class="ans"><span class="badge">정답</span>옆구리 시리다</p>
   </figure>
   <button class="btn" id="solo" type="button">그려서 친구한테 물어보기</button>
-  <button class="txt" id="live" type="button">여럿이 같이 하기 (${LIVE_MIN}~${MAX}명)</button>
+  <button class="txt" id="live" type="button">친구랑 지금 같이 하기 (${LIVE_MIN}~${MAX}명)</button>
   ${my.L.length ? `<button class="txt sub" id="my" type="button">내가 낸 문제 ${my.L.length}개 · 받은 답 ${my.n}개</button>` : ''}`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; const b = $('#my'); if (b) b.onclick = () => { location.hash = '#my'; }; });
 }
 
@@ -469,7 +469,7 @@ async function invite(code, text, btn) {
   }
   return shareLink(url, text, btn);
 }
-const inviteLabel = (ok) => (ok ? '한 명 더 부르기' : kakaoOn() ? '카톡으로 친구 부르기' : navigator.share ? '단톡방에 방 링크 보내기' : '방 링크 복사하기');
+const inviteLabel = (ok) => (ok ? '한 명 더 부르기' : kakaoOn() ? '카톡으로 친구 부르기' : navigator.share ? '톡방에 방 링크 보내기' : '방 링크 복사하기');
 
 /* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
 function passed(code, auto) {
@@ -927,7 +927,7 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884
    바퀴마다 '판 c → c+옮김' 이라 모두가 한 판씩 받는다. 6명부터는 0,1,2,… 그대로. 진행 폰이 상태에 실어 보낸다(of). */
 const ROT = { 3: [0, 1, 2, 1, 2, 1], 4: [0, 1, 2, 3, 1, 2], 5: [0, 1, 2, 3, 4, 2] };
 const offOf = (o, r) => (Array.isArray(o) && Number.isInteger(o[r]) ? o[r] : r);
-const LAST = (TEST && +Q.get('last')) || 12000, LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
+const LAST = (TEST && +Q.get('last')) || 12000, LIVE_MIN = 2, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
 /* 판 길이는 최소 6: 3~5명이면 한 바퀴를 넘겨 더 돈다(짧으면 말이 꼬일 틈이 없다). 시험에선 ?len=으로 줄인다. */
 const LEN_MIN = (TEST && +Q.get('len')) || 6;
 const te = new TextEncoder(), td = new TextDecoder();
@@ -1313,7 +1313,7 @@ function liveRoom(code) {
   function lobby() {
     const n = S.ps.length, ok = n >= LIVE_MIN, k = 'lobby:' + S.gid;
     const list = `<ul class="ppl">${S.ps.map((p) => `<li${p.id === me ? ' class="me"' : ''}>${esc(p.n)}${p.id === me ? '<small>나</small>' : ''}</li>`).join('')}${Array.from({ length: Math.max(0, LIVE_MIN - n) }, () => '<li class="empty">빈자리</li>').join('')}</ul>`;
-    const h1 = ok ? '다 모였으면 시작' : '친구들 부르기', stTxt = `${n}명으로 시작`, needTxt = '';
+    const h1 = ok ? '다 모였으면 시작' : '친구 부르기', stTxt = `${n}명으로 시작`, needTxt = '';
     const invTxt = inviteLabel(ok);
     if (view === k) {
       $('#ppl').innerHTML = list; $('#cnt').textContent = `방 · ${n}명`; $('#lh').textContent = h1;
@@ -1327,7 +1327,7 @@ function liveRoom(code) {
     /* 방 안에서는 워드마크를 링크로 두지 않는다(눌러서 방을 잃지 않게). */
     show(`<header class="top"><span class="wm">말되냐</span><span class="turn" id="cnt">방 · ${n}명</span></header>
     <h1 id="lh">${h1}</h1>
-    <p class="how">친구 그림만 보고 뭔지 맞혀서 이어 그려요. 끝에 다 같이 봐요.</p>
+    <p class="how">친구 그림만 보고 뭔지 맞혀서 이어 그려요. 둘이면 번갈아 주고받아요. 끝에 다 같이 봐요.</p>
     <div id="ppl">${list}</div>
     <button class="btn" id="st" type="button"${ok ? '' : ' disabled hidden'}>${stTxt}</button><button class="${ok ? 'txt' : 'btn'}" id="inv" type="button">${invTxt}</button><p class="hint c" id="need">${needTxt}</p>
     <div class="copied" id="copied" role="status" hidden></div>
