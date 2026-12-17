@@ -121,6 +121,12 @@ const quiz = {
   },
   /* 내가 낸 문제로 처음 한 번만 적는다(다시 복사해도 모인 답이 안 지워지게) */
   mine(i, c, p) { if (!(quiz.get(i) || {}).mine) quiz.put(i, { mine: 1, c, p, at: Date.now(), ans: [] }); },
+  /* 내가 낸 문제(최근 것부터)와 모인 답 수, 그중 맞힌 수 */
+  mineList() {
+    const a = quiz.all(), L = Object.entries(a).filter(([, v]) => v && v.mine && v.c).map(([i, v]) => ({ i, ...v, ans: Array.isArray(v.ans) ? v.ans : [] })).sort((x, y) => (y.at || 0) - (x.at || 0));
+    const n = L.reduce((t, x) => t + x.ans.length, 0), ok = L.reduce((t, x) => t + x.ans.filter((y) => nrm(y.g) === nrm(x.p)).length, 0);
+    return { L, n, ok };
+  },
 };
 /* 내가 그린 판을 기억한다(카톡 창을 닫아도 남게 localStorage). 판 열쇠 = 제시어|시작 시각|첫 사람.
    내 링크를 다시 누르면 넘기기 화면, 이미 그린 판이 다시 오면 "다른 친구한테 넘겨 줘". */
@@ -285,6 +291,7 @@ const top = (right, h1) => `<header class="top">${h1 ? `<h1 class="wm">말되냐
 const topPlain = (right) => `<header class="top"><span class="wm">말되냐</span><span class="turn">${right}</span></header>`;
 
 function home() {
+  const my = quiz.mineList();
   show(`${top('', true)}
   <figure class="hero">
     <figcaption><b>이거 뭐로 보여?</b></figcaption>
@@ -292,7 +299,8 @@ function home() {
     <p class="ans"><span class="badge">정답</span>옆구리 시리다</p>
   </figure>
   <button class="btn" id="solo" type="button">그려서 친구한테 물어보기</button>
-  <button class="txt" id="live" type="button">여럿이 같이 하기 (${LIVE_MIN}~${MAX}명)</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
+  <button class="txt" id="live" type="button">여럿이 같이 하기 (${LIVE_MIN}~${MAX}명)</button>
+  ${my.L.length ? `<button class="txt sub" id="my" type="button">내가 낸 문제 ${my.L.length}개 · 받은 답 ${my.n}개</button>` : ''}`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; const b = $('#my'); if (b) b.onclick = () => { location.hash = '#my'; }; });
 }
 
 function start() {
@@ -495,9 +503,10 @@ function quizMine(q, c, auto, fresh) {
   track(fresh ? 'quiz-answers-open' : 'quiz-mine');
   show(`${top('')}<h1>${ans.length ? `${ans.length}명이 이렇게 봤어` : '다 그렸다'}</h1>
   <div class="mine${ans.length ? '' : ' big'}"><div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="내가 그린 그림"></canvas></div><p class="qp"><span>정답</span><b>${esc(q.p)}</b></p></div>
-  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n)}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : ''}
+  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n || '친구')}${nrm(a.g) === nrm(q.p) ? ' <span class="badge">맞힘</span>' : ''}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : ''}
   ${shareOne(ans.length ? '더 물어보기' : '친구한테 보내기')}
-  <button class="txt" id="more" type="button">하나 더 그리기</button>`, () => {
+  <button class="txt" id="more" type="button">하나 더 그리기</button>
+  ${quiz.mineList().L.length > 1 ? '<a class="txt sub" href="#my">내가 낸 문제 다 보기</a>' : ''}`, () => {
     paintThumbs([{ strokes: q.strokes }]);
     bindShare(QLINK(c), ASK, auto);
     $('#more').onclick = quizDraw;
@@ -506,6 +515,23 @@ function quizMine(q, c, auto, fresh) {
 /* 초성: 한글 음절만 첫 자음으로, 나머지(띄어쓰기·영문)는 그대로 */
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const cho = (w) => [...String(w)].map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join('');
+/* 내가 낸 문제 모아 보기: 답이 쌓이는 게 보이게(트리·케이크 롤링페이퍼처럼). 누르면 그 문제 화면. */
+async function quizList() {
+  const { L, n, ok } = quiz.mineList();
+  if (!L.length) { home(); return; }
+  track('quiz-list');
+  const qs = await Promise.all(L.map((x) => unpackQ(x.c).catch(() => null)));
+  const rows = L.map((x, k) => (qs[k] ? `<li role="button" tabindex="0" data-k="${k}" aria-label="${esc(x.p)} 문제 보기"><div class="frame sm"><canvas role="img" class="th" data-i="${k}" aria-label="내가 그린 그림"></canvas></div><p><small>${x.ans.length ? x.ans.slice(-3).map((y) => `${esc(y.n || '친구')} “${esc(y.g)}”`).join(' · ') : '아직 답 없음'}</small><b>${esc(x.p)}</b>${x.ans.length ? `<span class="lolc">답 ${x.ans.length}${x.ans.some((y) => nrm(y.g) === nrm(x.p)) ? ` · 맞힘 ${x.ans.filter((y) => nrm(y.g) === nrm(x.p)).length}` : ''}</span>` : ''}</p><i class="go" aria-hidden="true">›</i></li>` : '')).join('');
+  show(`${top('')}<h1>내가 낸 문제</h1>
+  <p class="how">${L.length}개 · 받은 답 ${n}개${n ? ` · 그중 맞힌 답 ${ok}개` : ''}</p>
+  <ul class="ends">${rows}</ul>
+  <button class="btn" id="mk" type="button">하나 더 그리기</button>`, () => {
+    paintThumbs(qs.map((q) => ({ strokes: q ? q.strokes : [] })));
+    const open = (k) => { history.replaceState(null, '', '#q=' + L[k].c); quizMine(qs[k], L[k].c); };
+    app.querySelectorAll('.ends li').forEach((li) => { li.onclick = () => open(+li.dataset.k); li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(+li.dataset.k); } }; });
+    $('#mk').onclick = quizDraw;
+  });
+}
 /* 받은 그림을 한 획씩 다시 그린다(친구가 그리는 걸 보는 맛) */
 function replay(cv, strokes, ms = 1700) {
   const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), w = Math.max(60, Math.round((r.width || 300) * d));
@@ -623,7 +649,11 @@ function reveal() {
   ${flip ? '</div>' : ''}`, () => {
     paintThumbs();
     if (inApp) track('inapp-' + inApp);
-    const ext = $('#ext'); if (ext) ext.onclick = () => { track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(HOME + '#g=' + cur + '.' + j); };
+    const ext = $('#ext'); if (ext) ext.onclick = () => {
+      track('ext-open'); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(HOME + '#g=' + cur + '.' + j);
+      /* 2초 뒤에도 이 화면이 그대로면 안 열린 것: 메뉴로 여는 길을 말한다 */
+      setTimeout(() => { if (document.visibilityState === 'visible' && $('#st')) { track('ext-stuck'); $('#st').textContent = '안 열리면 카톡 화면의 ⋯ 메뉴에서 "다른 브라우저로 열기"를 눌러 주세요.'; } }, 2000);
+    };
     const res = $('#res'); if (res) res.onclick = () => track('result-share') || shareLink(location.href, resText, res);
     const tell = $('#tell'); if (tell) tell.onclick = async () => { track('result-tell'); await shareLink(location.href, resText, tell); tell.textContent = '다른 방에도 올리기'; };
     const nw = $('#new'); if (nw) nw.onclick = () => { track('new-from-result'); quizDraw(); };
@@ -1495,6 +1525,7 @@ async function route() {
   const qa = location.hash.match(/^#([qa])=([A-Za-z0-9_-]+)$/);
   if (qa) { chain = null; try { if (qa[1] === 'q') quizGot(await unpackQ(qa[2]), qa[2]); else await quizReply(await unpackA(qa[2])); } catch (e) { broken(e); } return; }
   const m = location.hash.match(/^#g=([A-Za-z0-9_-]+)(?:\.\d)?$/);
+  if (location.hash === '#my') { chain = null; quizList(); return; }
   if (!m && !/^#[gqar]=/.test(location.hash)) { chain = null; trackOnce('home', 'x'); home(); return; }
   try { if (!m) throw new Error('cut'); chain = await unpack(m[1]); }
   catch (e) { broken(e); return; }

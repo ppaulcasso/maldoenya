@@ -298,6 +298,13 @@ test('그림 문제: 혼자 그려 묻기 → 맞히기 → 정답 → 답장이
   assert(q('.said li').textContent.includes('번개 맞은 사람') && q('.said li').textContent.includes('둘'), '답장이 안 쌓임');
   assert(W().location.hash === '#q=' + code, '답장을 연 뒤 주소가 내 문제로 안 돌아감');
   W().location.hash = '#a=' + a; await wait(400); assert(qa('.said li').length === 1, '같은 답장을 두 번 셈');
+  const a2 = await m.packA({ i: qz.i, g: '벼락 치기!', n: '셋', p: '벼락치기', r: 'x2' });
+  W().location.hash = '#a=' + a2; await until(() => qa('.said li').length === 2, 3000, '두 번째 답장');
+  assert(qa('.said li')[1].querySelector('.badge') && !qa('.said li')[0].querySelector('.badge'), '맞힌 답에만 "맞힘"이 붙지 않음');
+  W().location.hash = '#my'; await until(() => q('.ends li'), 3000, '내가 낸 문제 모아 보기');
+  assert(q('.how').textContent.includes('받은 답 2개') && q('.how').textContent.includes('맞힌 답 1개'), '모아 보기 숫자가 틀림: ' + q('.how').textContent);
+  q('.ends li').click(); await until(() => q('.said li'), 2000, '모아 보기에서 문제 열기');
+  W().location.hash = ''; await until(() => q('#my'), 3000, '첫 화면에 모아 보기 길'); assert(q('#my').textContent.includes('받은 답 2개'), '첫 화면 모아 보기 숫자');
   W().localStorage.removeItem('quiz'); W().location.hash = '#a=' + a; await until(() => q('#mk') && q('.kick').textContent.includes('답장'), 3000, '남의 답장 화면');
   assert(!D().body.textContent.includes('벼락치기'), '안 맞힌 친구에게 남의 답장이 정답을 보여 줌');
   W().localStorage.setItem('quiz', mine); W().location.hash = '#q=' + code; await until(() => q('#more'), 3000, '내 문제로 돌아옴');
