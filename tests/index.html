@@ -162,7 +162,7 @@ test('끝낸 사람은 "결과 보내기", 링크로 본 사람은 "나도 해 �
   click('#end'); await until(() => q('.title'));
   assert(q('#tell'), '끝낸 사람에게 결과 보내기 버튼이 없음'); assert(!q('#new'), '끝낸 사람에게 "나도 해 보기"가 보임');
   assert(q('#tell').getBoundingClientRect().top > q('#sv').getBoundingClientRect().bottom - 1, '단톡방 올리기가 영상 보내기보다 위에 있음');
-  assert(q('#tell').className.includes('ghost') && !q('#sv').className.includes('ghost'), '주 버튼이 하나가 아님');
+  assert(!q('#tell').classList.contains('btn') && !q('#sv').className.includes('ghost'), '주 버튼이 하나가 아님');
   assert(q('#lk'), '스토리 주소 복사 버튼 없음');
   assert(q('#caph').textContent.includes(W().location.host), '캡션에 주소가 없음');
   W().sessionStorage.clear(); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#fnx'), 3000, '링크로 본 화면');
@@ -191,7 +191,7 @@ test('내 링크를 다시 누르면 넘기기 화면, 이미 그린 판은 넘�
 test('시간이 다 되면 자동으로 넘김', async () => {
   await load(); click('#solo');
   await until(() => q('#pad')); drawOn(scribble(1)); const t0 = performance.now();
-  await until(() => q('#cp'), 6000, '자동 넘김');
+  await until(() => q('#sh') || q('#cp'), 6000, '자동 넘김');
   return `${W().__mdy.SEC}초 설정에서 ${((performance.now() - t0) / 1000).toFixed(1)}초 뒤 넘어감`;
 });
 
@@ -265,7 +265,7 @@ test('작은 화면에서 옆으로 안 넘침', async () => {
     assert(!overflow(), `${w}px 그리기 화면 넘침`);
     const fb = q('#fin').getBoundingClientRect().bottom; assert(fb <= h, `${w}×${h}에서 "다 그렸어"가 화면 밖(${Math.round(fb)}px)`);
     const tools = qa('.tool').map((b) => b.getBoundingClientRect().height); assert(Math.max(...tools) < 60, `${w}px 도구 버튼 글자가 두 줄`);
-    drawOn(scribble(3)); click('#fin'); await until(() => q('#cp')); assert(!overflow(), `${w}px 넘기기 화면 넘침`);
+    drawOn(scribble(3)); click('#fin'); await until(() => q('#sh') || q('#cp')); assert(!overflow(), `${w}px 넘기기 화면 넘침`);
     await asReceiver(); assert(!overflow(), `${w}px 받는 화면 넘침`);
     set('#gs', '아주아주긴답을적어보는중ㅋㅋㅋ'); click('#go'); await until(() => q('.punch.qz')); assert(!overflow(), `${w}px 정답 화면 넘침`);
     const mk = q('#mk').getBoundingClientRect().bottom; assert(mk <= h + 1, `${w}×${h}에서 "나도 하나 내기"가 화면 밖(${Math.round(mk)}px)`);
@@ -280,13 +280,13 @@ test('그림 문제: 혼자 그려 묻기 → 맞히기 → 정답 → 답장이
   assert(q('#fin').disabled, '한 획도 없는데 "다 그렸어"가 눌림');
   click('#own'); set('#cw', '벼락치기'); drawOn(scribble(1)); click('#clr'); assert(q('#fin').disabled, '다 지웠는데 "다 그렸어"가 눌림');
   drawOn(scribble()); assert(!q('#fin').disabled, '그렸는데 "다 그렸어"가 안 눌림'); click('#fin');
-  await until(() => q('#cp'), 5000, '내 문제 화면');
+  await until(() => q('#sh') || q('#cp'), 5000, '내 문제 화면'); assert(!(q('#sh') && q('#cp')), '내 문제 화면에 보내기 버튼이 둘');
   const code = W().location.hash.slice(3); assert(W().location.hash.startsWith('#q='), '주소가 그림 문제가 아님');
   const m = W().__mdy, qz = await m.unpackQ(code); assert(qz.p === '벼락치기' && qz.strokes.length === 12, '문제 압축 왕복이 틀림');
   const len = (location.origin + '/maldoenya/q/#q=' + code).length; assert(len < 900, `그림 문제 링크가 너무 김(${len}자)`);
   const mine = W().localStorage.getItem('quiz');
   W().localStorage.removeItem('quiz'); W().dispatchEvent(new (W().HashChangeEvent)('hashchange')); await until(() => q('#gs') && q('#qv'), 3000, '받은 문제 화면');
-  assert(q('.kick').textContent.includes('20초'), '받은 화면 첫 줄이 이상함');
+  assert(q('.kick').textContent.includes('뭐로 보여'), '받은 화면 첫 줄이 이상함');
   click('#go'); assert(q('#gs-err') && q('#gs-err').textContent, '빈칸인데 정답이 열림');
   set('#gs', '번개 맞은 사람'); click('#go'); await until(() => q('.punch.qz'), 2000, '정답 화면');
   assert(q('.punch.qz b').textContent === '벼락치기', '정답이 안 보임');

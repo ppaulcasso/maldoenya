@@ -78,7 +78,8 @@ input::placeholder{color:#767676}
 #lab{word-break:keep-all}
 .wordrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;margin:2px 0 10px}
 .word{font-weight:900;font-size:clamp(28px,9vw,40px);line-height:1.15;letter-spacing:-.05em;word-break:keep-all;flex:1}
-.picks{display:flex;gap:6px;flex-shrink:0}
+.picks{display:flex;gap:0;flex-shrink:0;margin-right:-10px}
+.picks .tool{padding:0 10px;font-size:14px}
 input.wordin{font:900 28px/1.15 var(--f);letter-spacing:-.05em;padding:4px 10px;flex:1}
 .timer{display:flex;align-items:center;gap:12px;margin:0 0 12px;height:24px}
 .tw{font-size:12.5px;font-weight:600;color:var(--mute);white-space:nowrap}
@@ -103,6 +104,7 @@ canvas.pad{display:block;width:100%;aspect-ratio:1;background:#fff;touch-action:
 .dots i.on{background:var(--ink)}
 .mine{display:flex;align-items:center;gap:14px;margin:0 0 20px}
 .mine .frame{width:76px;flex:none}
+.mine.big .frame{width:132px}
 .mine p{font-size:14.5px;line-height:1.5;word-break:keep-all}
 .mine p span{display:block;font-size:13px;color:var(--mute)}
 

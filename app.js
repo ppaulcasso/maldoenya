@@ -287,13 +287,12 @@ const topPlain = (right) => `<header class="top"><span class="wm">말되냐</spa
 function home() {
   show(`${top('', true)}
   <figure class="hero">
-    <figcaption><b>이게 원래 뭐였게?</b></figcaption>
+    <figcaption><b>이거 뭐로 보여?</b></figcaption>
     <div class="frame"><svg class="doodle" viewBox="20 24 166 166" aria-label="눈사람처럼 생긴 사람 그림">${DOODLE.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join('')}</svg></div>
     <p class="ans"><span class="badge">정답</span>옆구리 시리다</p>
   </figure>
-  <p class="lead">20초 그림 하나 그려서 친구한테 “이거 뭐로 보여?” 묻기. 로그인 없이.</p>
   <button class="btn" id="solo" type="button">그려서 친구한테 물어보기</button>
-  <button class="txt" id="live" type="button">친구들이랑 지금 같이 하기 (${LIVE_MIN}~${MAX}명)</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
+  <button class="txt" id="live" type="button">여럿이 같이 하기 (${LIVE_MIN}~${MAX}명)</button>`, () => { loadKakao(); $('#solo').onclick = quizDraw; $('#live').onclick = newRoom; });
 }
 
 function start() {
@@ -327,8 +326,8 @@ function received(code, anyway) {
 /* lim: 실시간 방에서는 화면이 뜨자마자 남은 시간(초)으로 시작한다. */
 function draw(word, done, pickable, lim, lab, ref) {
   const total = lim || SEC;
-  show(`<div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas role="img" class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="mini" id="re" type="button">다른 단어</button><button class="mini" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
-  <div class="timer">${lim ? '' : '<small class="tw" id="tw">첫 획부터</small>'}<div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
+  show(`<div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas role="img" class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="tool" id="re" type="button">다른 단어</button><button class="tool" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
+  <div class="timer"><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
   <div class="padwrap frame"><canvas class="pad" id="pad" aria-label="${esc(word)} 그리는 그림판"></canvas><p class="padhint" id="lab">${esc(lab || '말 그대로 그려도 돼요\n글씨만 빼고')}</p></div>
   <div class="tools"><button class="tool" id="undo" type="button">되돌리기</button><button class="tool" id="clr" type="button">지우기</button></div>
   <button class="btn" id="fin" type="button" disabled>다 그렸어</button>`, () => {
@@ -336,7 +335,6 @@ function draw(word, done, pickable, lim, lab, ref) {
     const lock = () => {
       const cw = $('#cw'); if (cw) { word = cw.value.trim() || word; cw.outerHTML = `<div class="word" id="wd">${esc(word)}</div>`; }
       const pk = $('#picks'); if (pk) pk.remove();
-      const tw = $('#tw'); if (tw) tw.remove();
     };
     fitWord($('#wd'));
     if (ref) paintThumbs([{ strokes: ref }]);
@@ -384,13 +382,16 @@ const passMsg = (k) => `그림 넘어왔다 (${k + 1}/${MAX}번째) 먼저 누�
 const shareHTML = (lab = '단톡방에 던지기') => `${navigator.share ? `<button class="btn" id="sh" type="button">${lab}</button><button class="txt" id="cp" type="button">링크만 복사</button>` : '<button class="btn" id="cp" type="button">문구랑 링크 복사</button>'}
   <p class="status" id="ps" role="status"></p>
   <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="판 링크">`;
+const shareOne = (lab) => `<button class="btn" id="${navigator.share ? 'sh' : 'cp'}" type="button">${lab}</button>
+  <p class="status" id="ps" role="status"></p>
+  <input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="링크">`;
 function bindShare(url, msg, auto) {
   const sh = $('#sh'), ps = $('#ps');
   /* 공유 창이 없으면 복사한 뒤 할 일을 말해 준다. */
   const told = (ok) => { if (!ps) return; ps.textContent = ok ? (inApp === 'kakao' ? '문구랑 링크를 복사했어요. 단톡방이나 DM에 붙여 넣으면 돼요.' : '복사했어요. 단톡방이나 DM에 붙여 넣으면 돼요.') : '아래 글을 길게 눌러 복사한 뒤 단톡방에 붙여 넣어 주세요.'; };
   const cpy = async () => told(await copy(`${msg} ${url}`, $('#cp')));
   if (sh) sh.onclick = () => track('pass-share') || shareLink(url, msg, sh);
-  $('#cp').onclick = () => { track('pass-copy'); cpy(); };
+  if ($('#cp')) $('#cp').onclick = () => { track('pass-copy'); cpy(); };
   /* "다 그렸어"를 누른 손길이 아직 살아 있을 때 보내기 창을 바로 띄운다. 막히면 버튼이 그대로 있다. */
   if (auto) { track('pass-auto'); if (navigator.share) shareLink(url, msg, sh); else cpy(); }
 }
@@ -463,12 +464,11 @@ const inviteLabel = (ok) => (ok ? '한 명 더 부르기' : kakaoOn() ? '카톡�
 /* 기본은 단톡방에서 돌리기: 넘기기와 결과가 한 방에서 일어나야 중간 사람들도 결과를 본다. */
 function passed(code, auto) {
   const k = chain.t.length, url = linkOf(code);
-  show(`${topPlain(`${k} / ${MAX}`)}<h1>넘길 차례</h1>
+  show(`${top(`${k} / ${MAX}`)}<h1>넘길 차례</h1>
   ${dotsHTML(k)}
   <div class="mine"><div class="frame sm"><canvas role="img" class="th" data-i="${k - 1}" aria-label="방금 그린 그림"></canvas></div><p class="lead">먼저 누른 친구가 이 그림만 보고 이어 그려요. 결과도 그 방에.</p></div>
   ${shareHTML()}
-  ${endHTML(k)}
-  <p class="foot"><a href="${esc(location.href.split('#')[0])}">처음으로</a></p>`, () => {
+  ${endHTML(k)}`, () => {
     paintThumbs(); bindShare(url, passMsg(k), auto); bindEnd(k);
   });
 }
@@ -487,18 +487,17 @@ function quizDraw() {
     quiz.mine(q.i, c, word);
     history.replaceState(null, '', '#q=' + c);
     quizMine(q, c, byHand && !TEST);
-  }, true, 0, '말 그대로 그려도 돼요\n글씨만 빼고');
+  }, true);
 }
 /* 내 문제: 보내기, 돌아온 답 */
 function quizMine(q, c, auto, fresh) {
   const rec = quiz.get(q.i) || {}, ans = Array.isArray(rec.ans) ? rec.ans : [];
   track(fresh ? 'quiz-answers-open' : 'quiz-mine');
-  show(`${topPlain('내 그림 문제')}<h1>${ans.length ? `${ans.length}명이 이렇게 봤어` : '친구한테 물어보기'}</h1>
-  <div class="mine"><div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="내가 그린 그림"></canvas></div><p class="qp"><span>정답</span><b>${esc(q.p)}</b></p></div>
-  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n)}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : '<p class="lead">친구가 맞혀 보고 답을 돌려주면 여기 모여요.</p>'}
-  ${shareHTML(ans.length ? '더 물어보기' : '친구한테 보내기')}
-  <button class="txt" id="more" type="button">하나 더 그리기</button>
-  <p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+  show(`${top('')}<h1>${ans.length ? `${ans.length}명이 이렇게 봤어` : '다 그렸다'}</h1>
+  <div class="mine${ans.length ? '' : ' big'}"><div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="내가 그린 그림"></canvas></div><p class="qp"><span>정답</span><b>${esc(q.p)}</b></p></div>
+  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n)}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : ''}
+  ${shareOne(ans.length ? '더 물어보기' : '친구한테 보내기')}
+  <button class="txt" id="more" type="button">하나 더 그리기</button>`, () => {
     paintThumbs([{ strokes: q.strokes }]);
     bindShare(QLINK(c), ASK, auto);
     $('#more').onclick = quizDraw;
@@ -518,10 +517,10 @@ function quizGot(q, c) {
   if (rec && rec.mine && rec.c) { if (rec.c === c) quizMine(q, c); else unpackQ(rec.c).then((m) => quizMine(m, rec.c), () => {}); return; }
   if (rec && rec.g && !rec.mine) { quizAns(q, rec.g); return; }
   store.set('gotLink', '1'); trackOnce('quiz-open', q.i);
-  show(`${topPlain('그림 문제')}
-  <p class="kick">${esc(q.n ? jo(q.n, '이', '가') : '친구가')} 20초 만에 그린 거</p>
+  show(`${top('')}
+  <p class="kick">${esc(q.n || '친구')} 그림, 뭐로 보여?</p>
   <figure class="rcv"><div class="frame"><canvas role="img" class="th" id="qv" aria-label="친구가 그린 그림"></canvas></div></figure>
-  <label class="vh" for="gs">뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" autocomplete="off" placeholder="뭐로 보여? 보이는 대로 한 줄">
+  <label class="vh" for="gs">뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" autocomplete="off" placeholder="보이는 대로 한 줄">
   <button class="btn" id="go" type="button">정답 보기</button>`, () => {
     replay($('#qv'), q.strokes); keepVisible($('#gs'), $('#go'));
     const go = () => {
@@ -536,13 +535,12 @@ function quizGot(q, c) {
 function quizAns(q, g) {
   const same = nrm(g) === nrm(q.p), other = q.o && nrm(q.o) !== nrm(q.p) && nrm(q.o) !== nrm(g) ? q.o : '';
   let reply = null;
-  show(`${topPlain('그림 문제')}
+  show(`${top('')}
   <figure class="rcv sm"><div class="frame"><canvas role="img" class="th" data-i="0" aria-label="친구가 그린 그림"></canvas></div></figure>
   <div class="punch qz"><p class="p0"><small>네 눈엔</small>${esc(g)}</p>${other ? `<p class="p0"><small>다른 친구 눈엔</small>${esc(other)}</p>` : ''}<p class="p1"><small>${same ? '정답 · 맞혔다' : '정답'}</small><b>${esc(q.p)}</b></p></div>
   <button class="btn" id="mk" type="button">나도 하나 내기</button>
   <button class="txt" id="rp" type="button">${q.n ? `${esc(q.n)}한테 내 답 알려 주기` : '내 답 알려 주기'}</button>
-  <p class="status" id="ps" role="status"></p><input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="답장 링크">
-  <p class="foot"><a href="${esc(HOME)}">처음으로</a></p>`, () => {
+  <p class="status" id="ps" role="status"></p><input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="답장 링크">`, () => {
     paintThumbs([{ strokes: q.strokes }]);
     const rr = (quiz.get(q.i) || {}).r || rid(4), A = () => packA({ i: q.i, g, n: sayName(), p: q.p, r: rr });
     A().then((a) => (reply = a));
@@ -566,10 +564,10 @@ async function quizReply(a) {
   /* 단톡방에 올라온 남의 답장을 연 친구에겐 정답을 안 보인다(아직 안 맞혔을 수 있다). 이미 맞힌 사람만 정답까지. */
   trackOnce('quiz-answer-elsewhere', a.i + a.n);
   const seen = rec && rec.g;
-  show(`${topPlain('답장')}<p class="kick">${esc(a.n)}의 답장</p>
+  show(`${top('')}<p class="kick">${esc(a.n)}의 답장</p>
   <div class="punch qz"><p class="p1"><small>이 그림을</small><b>“${esc(a.g)}”</b></p>${seen && a.p ? `<p class="p0 after"><small>정답</small>${esc(a.p)}</p>` : ''}</div>
   <button class="btn" id="mk" type="button">나도 그려서 물어보기</button>
-  <p class="hint c">${seen ? '' : '정답은 그림 문제 링크에서 맞혀 보고 봐요. '}그림을 그린 사람이 열면 답이 그림 밑에 모여요.</p>`, () => { $('#mk').onclick = quizDraw; });
+  <p class="hint c">그린 사람이 열면 그림 밑에 모여요.</p>`, () => { $('#mk').onclick = quizDraw; });
 }
 
 /* ---------- 결과 ---------- */
@@ -603,7 +601,7 @@ function reveal() {
     <canvas role="img" class="stage" id="stage" width="540" height="960" aria-label="영상 미리보기: ${esc(W[0])}에서 ${esc(W[n - 1])}까지"></canvas>
     ${inApp ? `<div class="warn">${inApp === 'kakao' ? '카톡' : '인스타'} 안에서는 영상 저장이 안 될 수 있어요.${inApp === 'kakao' ? `<button class="btn ghost" id="ext" type="button">사파리·크롬으로 열어서 저장</button>` : ' 오른쪽 위 메뉴에서 "브라우저로 열기"를 눌러 주세요.'}</div>` : ''}
     <button class="${PRI}" id="sv" type="button" disabled>영상 만드는 중…</button>
-    ${tellBtn('btn ghost')}
+    ${tellBtn('txt')}
     <a class="txt" id="dl" href="#" hidden>파일로 저장</a>
     <p class="status" id="st" role="status"></p>
     <details class="more"><summary>영상 형식 · 캡션</summary>
@@ -616,7 +614,7 @@ function reveal() {
     </details></div>` : ''}
   ${back ? `<a class="btn ghost" href="#r=${esc(back)}">방으로 돌아가기</a>` : ''}
   ${flip ? '' : album}
-  ${back ? '' : mine ? `<a class="btn ghost" href="${esc(HOME)}" style="margin-top:32px">새 판 시작</a>` : '<button class="txt" id="res" type="button">결과 링크 보내기</button>'}
+  ${back || mine ? '' : '<button class="txt" id="res" type="button">결과 링크 보내기</button>'}
   ${flip ? '</div>' : ''}`, () => {
     paintThumbs();
     if (inApp) track('inapp-' + inApp);
