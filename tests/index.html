@@ -310,7 +310,7 @@ test('그림 문제: 혼자 그려 묻기 → 맞히기 → 정답 → 답장이
   W().location.hash = '#a=' + a2; await until(() => q('.punch b') && q('.punch b').textContent.includes('맞혔대요'), 3000, '맞힌 답장은 가림');
   assert(!D().body.textContent.includes('벼락'), '맞힌 남의 답장이 안 맞힌 친구에게 정답을 흘림');
   assert(m.hit('닭살 돋음', '닭살') === 1 && m.hit('닭 살!', '닭살') === 2 && m.hit('닭', '닭살') === 0 && m.hit('감자', '닭살') === 0, '정답 판정이 이상함');
-  assert(m.ALINK('x').endsWith('/a/#a=x'), '답장 링크가 a/ 로 안 감');
+  { const here = W().location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, ''); assert(m.ALINK('x') === here + 'a/#a=x', '답장 링크 주소가 틀림: ' + m.ALINK('x')); assert(W().location.pathname.endsWith('/maldoenya/'), '시험 주소가 /maldoenya/ 아래가 아님'); }
   W().localStorage.setItem('quiz', mine); W().location.hash = '#q=' + code; await until(() => q('#more'), 3000, '내 문제로 돌아옴');
   click('#more'); await until(() => q('#pad'), 2000, '하나 더 그리기');
   return `링크 ${len}자, 답장 링크 ${('#a=' + a).length}자`;
