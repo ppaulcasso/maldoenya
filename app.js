@@ -324,7 +324,7 @@ function received(code, anyway) {
 }
 
 /* lim: 실시간 방에서는 화면이 뜨자마자 남은 시간(초)으로 시작한다. */
-function draw(word, done, pickable, lim, lab, ref) {
+function draw(word, done, pickable, lim, lab, ref, leftFn) {
   const total = lim || SEC;
   show(`<div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas role="img" class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="tool" id="re" type="button">다른 단어</button><button class="tool" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
   <div class="timer"><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
@@ -343,7 +343,7 @@ function draw(word, done, pickable, lim, lab, ref) {
       if (started) return; started = true;
       lock(); const t0 = performance.now(); $('.timer').classList.add('run');
       iv = setInterval(() => {
-        const left = total - (performance.now() - t0) / 1000;
+        let left = total - (performance.now() - t0) / 1000; if (leftFn) left = Math.min(left, leftFn() - 1);
         if (!$('#tb')) { clearInterval(iv); return; }
         $('#tb').style.width = cl(left / total) * 100 + '%'; $('#ts').textContent = Math.max(0, Math.ceil(left));
         if (left <= 0) finish(false);
@@ -503,6 +503,9 @@ function quizMine(q, c, auto, fresh) {
     $('#more').onclick = quizDraw;
   });
 }
+/* 초성: 한글 음절만 첫 자음으로, 나머지(띄어쓰기·영문)는 그대로 */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const cho = (w) => [...String(w)].map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join('');
 /* 받은 그림을 한 획씩 다시 그린다(친구가 그리는 걸 보는 맛) */
 function replay(cv, strokes, ms = 1700) {
   const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), w = Math.max(60, Math.round((r.width || 300) * d));
@@ -521,8 +524,10 @@ function quizGot(q, c) {
   <p class="kick">${esc(q.n || '친구')} 그림, 뭐로 보여?</p>
   <figure class="rcv"><div class="frame"><canvas role="img" class="th" id="qv" aria-label="친구가 그린 그림"></canvas></div></figure>
   <label class="vh" for="gs">뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" autocomplete="off" placeholder="보이는 대로 한 줄">
-  <button class="btn" id="go" type="button">정답 보기</button>`, () => {
+  <button class="btn" id="go" type="button">정답 보기</button>
+  <button class="txt" id="hn" type="button">초성 힌트</button>`, () => {
     replay($('#qv'), q.strokes); keepVisible($('#gs'), $('#go'));
+    $('#hn').onclick = () => { track('quiz-hint'); const b = $('#hn'); b.outerHTML = `<p class="cho" aria-label="초성 힌트">${esc(cho(q.p))}</p>`; };
     const go = () => {
       const g = $('#gs').value.trim(); if (!g) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
       quiz.put(q.i, { g, r: rid(4), at: Date.now() }); track(nrm(g) === nrm(q.p) ? 'quiz-right' : 'quiz-wrong'); quizAns(q, g, true);
@@ -889,7 +894,7 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884
    바퀴마다 '판 c → c+옮김' 이라 모두가 한 판씩 받는다. 6명부터는 0,1,2,… 그대로. 진행 폰이 상태에 실어 보낸다(of). */
 const ROT = { 3: [0, 1, 2, 1, 2, 1], 4: [0, 1, 2, 3, 1, 2], 5: [0, 1, 2, 3, 4, 2] };
 const offOf = (o, r) => (Array.isArray(o) && Number.isInteger(o[r]) ? o[r] : r);
-const LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
+const LAST = (TEST && +Q.get('last')) || 12000, LIVE_MIN = TEST ? 2 : 3, GUESS = (TEST && +Q.get('guess')) || 20, GRACE = 2500, PRE = 3, RMAX = 6;
 /* 판 길이는 최소 6: 3~5명이면 한 바퀴를 넘겨 더 돈다(짧으면 말이 꼬일 틈이 없다). 시험에선 ?len=으로 줄인다. */
 const LEN_MIN = (TEST && +Q.get('len')) || 6;
 const te = new TextEncoder(), td = new TextDecoder();
@@ -1054,7 +1059,10 @@ function liveRoom(code) {
     else if (m.k === 'sub') {
       if (H.ph !== 'play' || m.r !== H.r || m.gid !== H.gid || !H.ord.includes(m.id) || H.sub[m.id]) return;
       H.sub[m.id] = { g: String(m.g || '').slice(0, 20), s: Array.isArray(m.s) ? m.s.slice(0, 400) : [] };
-      if (H.ord.every((id) => H.sub[id])) advance(); else cast(false, { k: 'pg', dn: Object.keys(H.sub) });
+      const N = H.ord.length, dn = H.ord.filter((id) => H.sub[id]).length;
+      if (dn >= N) advance();
+      else if (N >= 3 && dn >= N - 1 && H.dl - Date.now() > LAST) { H.dl = Date.now() + LAST; track('live-hurry'); cast(); }
+      else cast(false, { k: 'pg', dn: Object.keys(H.sub) });
     } else if (m.k === 'lol') {
       if (H.ph !== 'show') return;
       const c = H.sh.c, at = c + '.' + H.sh.k; H.lol[c] = (H.lol[c] || 0) + 1; H.lk[at] = (H.lk[at] || 0) + 1;
@@ -1324,7 +1332,7 @@ function liveRoom(code) {
     if (S.r === 0) {
       /* 누가 시작을 누르는 순간 다른 앱에 가 있던 친구도 따라올 수 있게 3초 세고, 그동안 제시어를 미리 보여 준다. */
       const pre = Math.min(PRE, Math.floor(left() - SEC - 2));
-      const go = () => { if (view !== key) return; view = key + ':draw'; draw(ch.p, (st) => submit(key, '', st), false, lim()); };
+      const go = () => { if (view !== key) return; view = key + ':draw'; draw(ch.p, (st) => submit(key, '', st), false, lim(), '', null, left); };
       if (pre < 1) { go(); return; }
       show(`${topPlain(`1 / ${S.R}바퀴`)}<div class="ready"><p class="lab">네 제시어 · ${SEC}초</p><div class="word" id="wd">${esc(ch.p)}</div><p class="cd" id="cd" aria-live="assertive">${pre}</p></div>`, () => {
         fitWord($('#wd'));
@@ -1347,8 +1355,8 @@ function liveRoom(code) {
         let g = $('#gs').value.trim();
         if (!g && !auto) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
         clearInterval(t); view = key + ':draw';
-        if (g) draw(g, (st) => submit(key, g, st), false, lim());
-        else draw('보이는 대로 따라 그리기', (st) => submit(key, '뭔지 모르겠음', st), false, lim(), '맞히기 시간 끝\n위 그림을 따라 그려요', decS(prev.s));
+        if (g) draw(g, (st) => submit(key, g, st), false, lim(), '', null, left);
+        else draw('보이는 대로 따라 그리기', (st) => submit(key, '뭔지 모르겠음', st), false, lim(), '맞히기 시간 끝\n위 그림을 따라 그려요', decS(prev.s), left);
       };
       $('#go').onclick = () => go(false);
       $('#gs').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(false); } });
@@ -1494,7 +1502,7 @@ async function route() {
   else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, cho, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }

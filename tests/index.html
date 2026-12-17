@@ -313,6 +313,13 @@ test('결과 링크로 본 친구는 바로 혼자 그려 묻기', async () => {
   return '나도 하나 그려서 물어보기 → 그리기';
 });
 
+test('초성 힌트', async () => {
+  await load(); const c = W().__mdy.cho;
+  const got = [c('옆구리 시리다'), c('닭살'), c('MBTI 과몰입')];
+  assert(got[0] === 'ㅇㄱㄹ ㅅㄹㄷ' && got[1] === 'ㄷㅅ' && got[2] === 'MBTI ㄱㅁㅇ', '초성이 이상함: ' + got.join(' / '));
+  return got.join(' / ');
+});
+
 test('말이 꺾인 곳 고르기', async () => {
   await load(); const t = W().__mdy.twistAt;
   assert(t(['벼락치기', '벼락 치기', '번개', '번개']) === 2, '띄어쓰기만 다른 말을 꺾임으로 봄');

@@ -281,3 +281,6 @@ h1,.word,.title b,.gut b,.ends b,.kick{overflow-wrap:anywhere}
 .punch.qz .p1 small{display:block}
 .bm small+small{margin-top:6px}
 @media (prefers-reduced-motion:reduce){.said li.new b{animation:none}}
+
+/* 초성 힌트 */
+.cho{margin:18px 0 0;text-align:center;font-weight:900;font-size:22px;letter-spacing:.12em;color:var(--ink)}
