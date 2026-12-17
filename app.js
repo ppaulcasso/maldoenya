@@ -142,7 +142,8 @@ const seen = {
   add(c) { let a = []; try { a = JSON.parse(store.get('seen') || '[]') || []; } catch {} a = [...a.filter((x) => x !== seenKey(c)), seenKey(c)].slice(-40); store.set('seen', JSON.stringify(a)); },
 };
 /* 그림 문제 링크는 q/ 폴더로 보낸다(미리보기가 '이거 뭐로 보여?'). 그 페이지에서도 처음 화면은 바깥 폴더. */
-const HOME = (location.origin + location.pathname).replace(/\/[qa]\/(index\.html)?$/, '/'), BASE = HOME.replace(/[^/]*$/, ''), SHORT = BASE.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const homeOf = (u) => u.replace(/\/[qa]\/(index\.html)?$/, '/');
+const HOME = homeOf(location.origin + location.pathname), BASE = HOME.replace(/[^/]*$/, ''), SHORT = BASE.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /* 답장은 첫 화면 주소로: 단톡방에 올라가도 미리보기가 '눌러서 맞혀 봐'가 아니게 */
 const QLINK = (c) => BASE + 'q/#q=' + c, ALINK = (c) => BASE + 'a/#a=' + c;
 /* 이름을 안 정한 사람(저절로 붙은 동물 이름)은 링크에 이름을 싣지 않는다 */
@@ -1535,7 +1536,7 @@ async function route() {
   else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, cho, hit, ALINK, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, cho, hit, ALINK, homeOf, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }
