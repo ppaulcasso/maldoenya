@@ -124,7 +124,7 @@ const quiz = {
   /* 내가 낸 문제(최근 것부터)와 모인 답 수, 그중 맞힌 수 */
   mineList() {
     const a = quiz.all(), L = Object.entries(a).filter(([, v]) => v && v.mine && v.c).map(([i, v]) => ({ i, ...v, ans: Array.isArray(v.ans) ? v.ans : [] })).sort((x, y) => (y.at || 0) - (x.at || 0));
-    const n = L.reduce((t, x) => t + x.ans.length, 0), ok = L.reduce((t, x) => t + x.ans.filter((y) => nrm(y.g) === nrm(x.p)).length, 0);
+    const n = L.reduce((t, x) => t + x.ans.length, 0), ok = L.reduce((t, x) => t + x.ans.filter((y) => hit(y.g, x.p)).length, 0);
     return { L, n, ok };
   },
 };
@@ -142,14 +142,15 @@ const seen = {
   add(c) { let a = []; try { a = JSON.parse(store.get('seen') || '[]') || []; } catch {} a = [...a.filter((x) => x !== seenKey(c)), seenKey(c)].slice(-40); store.set('seen', JSON.stringify(a)); },
 };
 /* 그림 문제 링크는 q/ 폴더로 보낸다(미리보기가 '이거 뭐로 보여?'). 그 페이지에서도 처음 화면은 바깥 폴더. */
-const HOME = (location.origin + location.pathname).replace(/q\/(index\.html)?$/, ''), BASE = HOME.replace(/[^/]*$/, ''), SHORT = BASE.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const HOME = (location.origin + location.pathname).replace(/[qa]\/(index\.html)?$/, ''), BASE = HOME.replace(/[^/]*$/, ''), SHORT = BASE.replace(/^https?:\/\//, '').replace(/\/$/, '');
 /* 답장은 첫 화면 주소로: 단톡방에 올라가도 미리보기가 '눌러서 맞혀 봐'가 아니게 */
-const QLINK = (c) => BASE + 'q/#q=' + c, ALINK = (c) => BASE + '#a=' + c;
+const QLINK = (c) => BASE + 'q/#q=' + c, ALINK = (c) => BASE + 'a/#a=' + c;
 /* 이름을 안 정한 사람(저절로 붙은 동물 이름)은 링크에 이름을 싣지 않는다 */
 const sayName = () => (store.get('autoName') ? '' : myName());
 /* 말이 처음 꺾인 곳: 앞 말과 다르게 읽은 첫 장('뭔지 모르겠음'으로 따라 그린 장은 빼고). 없으면 1. */
 const UNK = '뭔지 모르겠음';
 const nrm = (s) => String(s || '').replace(/[\s.,!?~ㅋㅎ]/g, '').toLowerCase();
+const hit = (g, p) => { const a = nrm(g), b = nrm(p); if (!a || !b) return 0; if (a === b) return 2; const [s1, l1] = a.length < b.length ? [a, b] : [b, a]; return s1.length >= 2 && l1.includes(s1) ? 1 : 0; };
 const wordAt = (W, i) => { while (i > 0 && (!W[i] || W[i] === UNK)) i--; return W[i] || W[0]; };
 const twistAt = (W) => { for (let i = 1; i < W.length; i++) if (W[i] && W[i] !== UNK && nrm(W[i]) !== nrm(wordAt(W, i - 1))) return i; return W.length > 1 ? 1 : 0; };
 const turned = (W, i) => i > 0 && !!W[i] && W[i] !== UNK && nrm(W[i]) !== nrm(wordAt(W, i - 1));
@@ -503,7 +504,7 @@ function quizMine(q, c, auto, fresh) {
   track(fresh ? 'quiz-answers-open' : 'quiz-mine');
   show(`${top('')}<h1>${ans.length ? `${ans.length}명이 이렇게 봤어` : '다 그렸다'}</h1>
   <div class="mine${ans.length ? '' : ' big'}"><div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="내가 그린 그림"></canvas></div><p class="qp"><span>정답</span><b>${esc(q.p)}</b></p></div>
-  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n || '친구')}${nrm(a.g) === nrm(q.p) ? ' <span class="badge">맞힘</span>' : ''}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : ''}
+  ${ans.length ? `<ul class="said">${ans.map((a) => `<li${fresh && a.n === fresh.n && a.g === fresh.g ? ' class="new"' : ''}><small>${esc(a.n || '친구')}${hit(a.g, q.p) ? ` <span class="badge${hit(a.g, q.p) < 2 ? ' soft' : ''}">${hit(a.g, q.p) < 2 ? '거의' : '맞힘'}</span>` : ''}</small><b>“${esc(a.g)}”</b></li>`).join('')}</ul>` : ''}
   ${shareOne(ans.length ? '더 물어보기' : '친구한테 보내기')}
   <button class="txt" id="more" type="button">하나 더 그리기</button>
   ${quiz.mineList().L.length > 1 ? '<a class="txt sub" href="#my">내가 낸 문제 다 보기</a>' : ''}`, () => {
@@ -521,7 +522,7 @@ async function quizList() {
   if (!L.length) { home(); return; }
   track('quiz-list');
   const qs = await Promise.all(L.map((x) => unpackQ(x.c).catch(() => null)));
-  const rows = L.map((x, k) => (qs[k] ? `<li role="button" tabindex="0" data-k="${k}" aria-label="${esc(x.p)} 문제 보기"><div class="frame sm"><canvas role="img" class="th" data-i="${k}" aria-label="내가 그린 그림"></canvas></div><p><small>${x.ans.length ? x.ans.slice(-3).map((y) => `${esc(y.n || '친구')} “${esc(y.g)}”`).join(' · ') : '아직 답 없음'}</small><b>${esc(x.p)}</b>${x.ans.length ? `<span class="lolc">답 ${x.ans.length}${x.ans.some((y) => nrm(y.g) === nrm(x.p)) ? ` · 맞힘 ${x.ans.filter((y) => nrm(y.g) === nrm(x.p)).length}` : ''}</span>` : ''}</p><i class="go" aria-hidden="true">›</i></li>` : '')).join('');
+  const rows = L.map((x, k) => (qs[k] ? `<li role="button" tabindex="0" data-k="${k}" aria-label="${esc(x.p)} 문제 보기"><div class="frame sm"><canvas role="img" class="th" data-i="${k}" aria-label="내가 그린 그림"></canvas></div><p><small>${x.ans.length ? x.ans.slice(-3).map((y) => `${esc(y.n || '친구')} “${esc(y.g)}”`).join(' · ') : '아직 답 없음'}</small><b>${esc(x.p)}</b>${x.ans.length ? `<span class="lolc">답 ${x.ans.length}${x.ans.some((y) => hit(y.g, x.p)) ? ` · 맞힘 ${x.ans.filter((y) => hit(y.g, x.p)).length}` : ''}</span>` : ''}</p><i class="go" aria-hidden="true">›</i></li>` : '')).join('');
   show(`${top('')}<h1>내가 낸 문제</h1>
   <p class="how">${L.length}개 · 받은 답 ${n}개${n ? ` · 그중 맞힌 답 ${ok}개` : ''}</p>
   <ul class="ends">${rows}</ul>
@@ -556,7 +557,7 @@ function quizGot(q, c) {
     $('#hn').onclick = () => { track('quiz-hint'); const b = $('#hn'); b.outerHTML = `<p class="cho" aria-label="초성 힌트">${esc(cho(q.p))}</p>`; };
     const go = () => {
       const g = $('#gs').value.trim(); if (!g) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
-      quiz.put(q.i, { g, r: rid(4), at: Date.now() }); track(nrm(g) === nrm(q.p) ? 'quiz-right' : 'quiz-wrong'); quizAns(q, g, true);
+      quiz.put(q.i, { g, r: rid(4), at: Date.now() }); track(['quiz-wrong', 'quiz-close', 'quiz-right'][hit(g, q.p)]); quizAns(q, g, true);
     };
     $('#go').onclick = go;
     $('#gs').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
@@ -564,27 +565,28 @@ function quizGot(q, c) {
 }
 /* 정답: 네 눈엔 → (다른 친구 눈엔) → 정답. 그다음 할 일은 '나도 하나 내기' 하나 */
 function quizAns(q, g) {
-  const same = nrm(g) === nrm(q.p), other = q.o && nrm(q.o) !== nrm(q.p) && nrm(q.o) !== nrm(g) ? q.o : '';
-  let reply = null;
+  const h = hit(g, q.p), other = q.o && nrm(q.o) !== nrm(q.p) && nrm(q.o) !== nrm(g) ? q.o : '';
   show(`${top('')}
   <figure class="rcv sm"><div class="frame"><canvas role="img" class="th" data-i="0" aria-label="친구가 그린 그림"></canvas></div></figure>
-  <div class="punch qz"><p class="p0"><small>네 눈엔</small>${esc(g)}</p>${other ? `<p class="p0"><small>다른 친구 눈엔</small>${esc(other)}</p>` : ''}<p class="p1"><small>${same ? '정답 · 맞혔다' : '정답'}</small><b>${esc(q.p)}</b></p></div>
-  <button class="btn" id="mk" type="button">나도 하나 내기</button>
-  <button class="txt" id="rp" type="button">${q.n ? `${esc(q.n)}한테 내 답 알려 주기` : '내 답 알려 주기'}</button>
-  <p class="status" id="ps" role="status"></p><input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="답장 링크">`, () => {
-    paintThumbs([{ strokes: q.strokes }]);
-    const rr = (quiz.get(q.i) || {}).r || rid(4), A = () => packA({ i: q.i, g, n: sayName(), p: q.p, r: rr });
-    A().then((a) => (reply = a));
+  <div class="punch qz"><p class="p0"><small>네 눈엔</small>${esc(g)}</p>${other ? `<p class="p0"><small>다른 친구 눈엔</small>${esc(other)}</p>` : ''}<p class="p1"><small>${['정답', '정답 · 거의 맞혔다', '정답 · 맞혔다'][h]}</small><b>${esc(q.p)}</b></p></div>
+  ${nameChip(myName()).replace('class="namechip"', 'class="namechip tight"')}
+  <button class="btn" id="rp" type="button">${q.n ? `${esc(q.n)}한테 내 답 보내기` : '내 답 보내기'}</button>
+  <p class="status" id="ps" role="status"></p><input type="text" class="urlbox" id="urlbox" readonly hidden aria-label="답장 링크">
+  <button class="txt" id="mk" type="button">나도 하나 내기</button>`, () => {
+    paintThumbs([{ strokes: q.strokes }]); bindName();
+    const rr = (quiz.get(q.i) || {}).r || rid(4);
     $('#mk').onclick = () => { track('quiz-make-after-answer'); quizDraw(); };
     $('#rp').onclick = async () => {
       track('quiz-reply');
-      const r = await shareLink(ALINK(reply || await A()), `네 그림 난 “${g}”${ro(g).slice(g.length)} 봤다 ㅋㅋ`, $('#rp'));
-      if (r === true) $('#ps').textContent = '복사했어요. 그림 보낸 친구한테 붙여 넣어 주세요.';
-      else if (r === false) $('#ps').textContent = '아래 글을 길게 눌러 복사해서 그림 보낸 친구한테 보내 주세요.';
+      /* 단톡방에 올라가도 정답이 안 새게: 맞혔으면 답 대신 '맞힘'만 쓴다 */
+      const say = h === 2 ? '네 그림 한 번에 맞힘 ㅋ' : h ? '네 그림 거의 맞힘 ㅋㅋ' : `네 그림 난 “${g}”${ro(g).slice(g.length)} 봤다 ㅋㅋ`;
+      const a = await packA({ i: q.i, g, n: myName(), p: q.p, r: rr });
+      const r = await shareLink(ALINK(a), say, $('#rp'));
+      if (r === true) $('#ps').textContent = '복사했어요. 그림이 올라온 톡방에 붙여 넣어 주세요.';
+      else if (r === false) $('#ps').textContent = '아래 글을 길게 눌러 복사해서 그림이 올라온 톡방에 붙여 넣어 주세요.';
     };
   });
 }
-/* 답장: 낸 사람 폰이면 답을 쌓고 내 문제 화면으로. 다른 폰·브라우저면 받은 답만 보여 준다. */
 async function quizReply(a) {
   const rec = quiz.get(a.i);
   if (rec && rec.mine && rec.c) {
@@ -594,11 +596,11 @@ async function quizReply(a) {
   }
   /* 단톡방에 올라온 남의 답장을 연 친구에겐 정답을 안 보인다(아직 안 맞혔을 수 있다). 이미 맞힌 사람만 정답까지. */
   trackOnce('quiz-answer-elsewhere', a.i + a.n);
-  const seen = rec && rec.g;
-  show(`${top('')}<p class="kick">${esc(a.n)}의 답장</p>
-  <div class="punch qz"><p class="p1"><small>이 그림을</small><b>“${esc(a.g)}”</b></p>${seen && a.p ? `<p class="p0 after"><small>정답</small>${esc(a.p)}</p>` : ''}</div>
-  <button class="btn" id="mk" type="button">나도 그려서 물어보기</button>
-  <p class="hint c">그린 사람이 열면 그림 밑에 모여요.</p>`, () => { $('#mk').onclick = quizDraw; });
+  const seen = rec && rec.g, h = a.p ? hit(a.g, a.p) : 0, hide = h && !seen;
+  show(`${top('')}<p class="kick">${esc(a.n || '친구')}의 답</p>
+  <div class="punch qz"><p class="p1"><small>이 그림을</small><b>${hide ? (h === 2 ? '맞혔대요' : '거의 맞혔대요') : `“${esc(a.g)}”`}</b></p>${seen && a.p ? `<p class="p0 after"><small>정답</small>${esc(a.p)}</p>` : ''}</div>
+  ${seen ? '' : '<p class="hint c">그림은 톡방 위쪽에 올라온 링크에 있어요. 먼저 맞혀 봐요.</p>'}
+  <button class="btn" id="mk" type="button">나도 그려서 물어보기</button>`, () => { $('#mk').onclick = quizDraw; });
 }
 
 /* ---------- 결과 ---------- */
@@ -1533,7 +1535,7 @@ async function route() {
   else if (ss.get('mine') === m[1] || turns.of(chain).includes(chain.t.length - 1)) passed(m[1]);
   else received(m[1]);
 }
-window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, cho, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
+window.__mdy = { pack, unpack, packQ, unpackQ, packA, unpackA, twistAt, wordAt, cho, hit, ALINK, rot: ROT, offOf, relay: start, quizDraw, jo, hops, byWho, mids, scene, SAFE, TWIST, SEASON: SCENE, SCENE, rndWord, record, npts, events, MAX, SEC, T, get chain() { return chain; } };
 window.addEventListener('hashchange', route);
 route();
 }

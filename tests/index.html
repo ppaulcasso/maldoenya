@@ -305,8 +305,12 @@ test('그림 문제: 혼자 그려 묻기 → 맞히기 → 정답 → 답장이
   assert(q('.how').textContent.includes('받은 답 2개') && q('.how').textContent.includes('맞힌 답 1개'), '모아 보기 숫자가 틀림: ' + q('.how').textContent);
   q('.ends li').click(); await until(() => q('.said li'), 2000, '모아 보기에서 문제 열기');
   W().location.hash = ''; await until(() => q('#my'), 3000, '첫 화면에 모아 보기 길'); assert(q('#my').textContent.includes('받은 답 2개'), '첫 화면 모아 보기 숫자');
-  W().localStorage.removeItem('quiz'); W().location.hash = '#a=' + a; await until(() => q('#mk') && q('.kick').textContent.includes('답장'), 3000, '남의 답장 화면');
+  W().localStorage.removeItem('quiz'); W().location.hash = '#a=' + a; await until(() => q('#mk') && q('.kick').textContent.includes('의 답'), 3000, '남의 답장 화면');
   assert(!D().body.textContent.includes('벼락치기'), '안 맞힌 친구에게 남의 답장이 정답을 보여 줌');
+  W().location.hash = '#a=' + a2; await until(() => q('.punch b') && q('.punch b').textContent.includes('맞혔대요'), 3000, '맞힌 답장은 가림');
+  assert(!D().body.textContent.includes('벼락'), '맞힌 남의 답장이 안 맞힌 친구에게 정답을 흘림');
+  assert(m.hit('닭살 돋음', '닭살') === 1 && m.hit('닭 살!', '닭살') === 2 && m.hit('닭', '닭살') === 0 && m.hit('감자', '닭살') === 0, '정답 판정이 이상함');
+  assert(m.ALINK('x').endsWith('/a/#a=x'), '답장 링크가 a/ 로 안 감');
   W().localStorage.setItem('quiz', mine); W().location.hash = '#q=' + code; await until(() => q('#more'), 3000, '내 문제로 돌아옴');
   click('#more'); await until(() => q('#pad'), 2000, '하나 더 그리기');
   return `링크 ${len}자, 답장 링크 ${('#a=' + a).length}자`;
