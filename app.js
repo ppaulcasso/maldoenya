@@ -335,6 +335,8 @@ function received(code, anyway) {
 
 /* lim: 실시간 방에서는 화면이 뜨자마자 남은 시간(초)으로 시작한다. */
 function draw(word, done, pickable, lim, lab, ref, leftFn) {
+  /* 실시간 방이 그리기 직전에 꽂아 두는 알림: 획 수가 바뀔 때마다 부른다(친구 기다림 화면에 '그리는 중 · 획 n') */
+  const ink = draw.ink || (() => {}); draw.ink = null;
   const total = lim || SEC;
   show(`<div class="wordrow"><div class="word" id="wd">${esc(word)}</div>${ref ? '<div class="frame sm refth"><canvas role="img" class="th" data-i="0" aria-label="따라 그릴 그림"></canvas></div>' : ''}${pickable ? '<div class="picks" id="picks"><button class="tool" id="re" type="button">다른 단어</button><button class="tool" id="own" type="button">직접 쓰기</button></div>' : ''}</div>
   <div class="timer"><div class="bar"><i id="tb"></i></div><span class="secs" id="ts">${Math.ceil(total)}</span></div>
@@ -361,8 +363,9 @@ function draw(word, done, pickable, lim, lab, ref, leftFn) {
     };
     const P = pad($('#pad'), () => { const h = $('#lab'); if (h) h.classList.add('gone'); if (!over) $('#fin').disabled = false; begin(); });
     if (lim) begin();
-    const empty = () => { if (!over) $('#fin').disabled = !P.strokes.length; };
+    const empty = () => { if (!over) $('#fin').disabled = !P.strokes.length; ink(P.strokes.length); };
     $('#pad').addEventListener('pointerdown', empty); $('#undo').onclick = () => { P.undo(); empty(); }; $('#clr').onclick = () => { P.clear(); empty(); };
+    ink(0);
     if (pickable) {
       $('#re').onclick = () => { word = rndWord(); const cw = $('#cw'); if (cw) { cw.outerHTML = '<div class="word" id="wd"></div>'; $('#own').hidden = false; } $('#wd').textContent = word; fitWord($('#wd')); };
       $('#own').onclick = () => { $('#wd').outerHTML = '<input type="text" id="cw" class="word wordin" maxlength="16" placeholder="제시어 쓰기" aria-label="내가 정한 제시어">'; $('#own').hidden = true; $('#cw').focus(); };
@@ -1094,14 +1097,33 @@ function liveRoom(code) {
       H.sub[m.id] = { g: String(m.g || '').slice(0, 20), s: Array.isArray(m.s) ? m.s.slice(0, 400) : [] };
       const N = H.ord.length, dn = H.ord.filter((id) => H.sub[id]).length;
       if (dn >= N) advance();
-      else if (N >= 3 && dn >= N - 1 && H.dl - Date.now() > LAST) { H.dl = Date.now() + LAST; track('live-hurry'); cast(); }
-      else cast(false, { k: 'pg', dn: Object.keys(H.sub) });
+      else if (!hurry()) cast(false, { k: 'pg', dn: Object.keys(H.sub) });
+    } else if (m.k === 'ik') {
+      if (H.ph !== 'play' || m.gid !== H.gid || num(m.r) !== H.r || !H.ord.includes(m.id) || H.sub[m.id]) return;
+      const x = { k: 'ik', id: m.id, gid: H.gid, r: H.r, ph: m.ph === 'd' ? 'd' : 'g', n: Math.min(999, Math.max(0, num(m.n))) };
+      H.ik = { ...(H.ik && H.ik.key === H.gid + ':' + H.r ? H.ik : { key: H.gid + ':' + H.r }), [m.id]: x.ph };
+      liveIn(x); out(x);
+      if (x.ph === 'd') hurry();
+    } else if (m.k === 'pk') {
+      if (H.ph !== 'play' || !H.ord.includes(m.id)) return;
+      const x = { k: 'pk', from: m.id, gid: H.gid, r: H.r, n: (H.ps.find((p) => p.id === m.id) || { n: '누군가' }).n };
+      liveIn(x); out(x);
     } else if (m.k === 'lol') {
       if (H.ph !== 'show') return;
       const c = H.sh.c, at = c + '.' + H.sh.k; H.lol[c] = (H.lol[c] || 0) + 1; H.lk[at] = (H.lk[at] || 0) + 1;
       autoAt = Math.max(autoAt, Date.now() + 2400);
       cast(false, { k: 'lol', c, n: (H.ps.find((x) => x.id === m.id) || { n: '누군가' }).n, lol: H.lol, lk: H.lk });
     }
+  }
+  /* 한 명만 남으면 남은 시간을 12초로 줄인다. 3명 이상은 바로. 둘이면 남은 사람이 맞히기를 끝내고 그리기에 들어간 뒤에만
+     (맞히는 중에 시간을 자르면 '따라 그리기'로 넘어가 버린다). */
+  function hurry() {
+    if (H.ph !== 'play') return false;
+    const N = H.ord.length, rest = H.ord.filter((id) => !H.sub[id]);
+    if (N < 2 || rest.length !== 1 || H.dl - Date.now() <= LAST) return false;
+    const ik = H.ik && H.ik.key === H.gid + ':' + H.r ? H.ik : {};
+    if (N < 3 && H.r > 0 && ik[rest[0]] !== 'd') return false;
+    H.dl = Date.now() + LAST; track('live-hurry'); cast(); return true;
   }
   /* 지금 방에 있는 사람만으로 시작한다(창을 닫고 간 사람 몫까지 기다리지 않게). 모자라면 대기실로. */
   function start() {
@@ -1200,6 +1222,7 @@ function liveRoom(code) {
     /* 진행 폰이 창을 닫았다: 다음 차례 폰이 기다리지 않고 바로 든다 */
     if (m.k === 'bye') { if (S && m.host === S.host && m.host !== me) lastHost = Date.now() - 7000; return; }
     if (m.k === 'hb') { if (!S || num(m.v) >= S.v) lastHost = Date.now(); if (!S || num(m.v) > S.v) hello(); resend(); return; }
+    if (m.k === 'ik' || m.k === 'pk') { liveIn(m); return; }
     if (!S && m.k !== 'st') { hello(); return; }
     if (S && num(m.v) <= S.v) return;
     lastHost = Date.now();
@@ -1285,6 +1308,30 @@ function liveRoom(code) {
   /* 누르고 나서 진행 폰이 못 받았으면 3초 뒤 다시 누를 수 있게 */
   const press = (b, m) => { b.disabled = true; send(m); setTimeout(() => { if (b.isConnected) b.disabled = false; }, 3000); };
 
+  /* 판 도중 '누가 뭐 하는 중'과 재촉: 상태 번호 없이 오가는 가벼운 말. 이번 바퀴 것만 받는다. */
+  let ink = { key: '', m: {} }, inkLast = '', inkT = 0, inkAt = 0;
+  function liveIn(m) {
+    if (!S || S.ph !== 'play' || m.gid !== S.gid || num(m.r) !== S.r) return;
+    const key = S.gid + ':' + S.r;
+    if (m.k === 'ik') {
+      if (typeof m.id !== 'string') return;
+      if (ink.key !== key) ink = { key, m: {} };
+      ink.m[m.id] = { ph: m.ph === 'd' ? 'd' : 'g', n: Math.min(999, Math.max(0, num(m.n))) };
+      if (view.startsWith('wait:')) waitRound();
+    } else if (m.k === 'pk') {
+      const did = sent === key || (S.dn || []).includes(me);
+      if (m.from === me || did || !S.ord.includes(me)) return;
+      pop(`${String(m.n || '누군가').slice(0, 8)}: 빨리 해 ㅋㅋ`, true); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+    }
+  }
+  /* 내 상태를 알린다: 맞히는 중(g) / 그리는 중(d)과 획 수. 1초에 한 번까지, 마지막 것은 꼭 보낸다. */
+  function inkSend(ph, n) {
+    if (!S) return; const v = S.gid + ':' + S.r + ':' + ph + ':' + n; if (v === inkLast) return; inkLast = v;
+    const go = () => { inkT = 0; inkAt = Date.now(); const [gid, r, p2, n2] = inkLast.split(':'); send({ k: 'ik', gid, r: +r, ph: p2, n: +n2 }); };
+    clearTimeout(inkT); const w = 1000 - (Date.now() - inkAt); if (w <= 0) go(); else inkT = setTimeout(go, w);
+  }
+  const drawInk = () => { draw.ink = (n) => inkSend('d', n); };
+
   function render() {
     const did = S && (sent === S.gid + ':' + S.r || (S.dn || []).includes(me));
     document.title = S && S.ph === 'play' && S.ord.includes(me) && !did ? '그릴 차례 · 말되냐' : S && S.ph === 'show' ? '결과 공개 중 · 말되냐' : TITLE0;
@@ -1359,13 +1406,15 @@ function liveRoom(code) {
   }
   function turn(key) {
     if (view.startsWith(key)) return;
+    /* 기다리다 내 차례가 오면 짧게 떨어 준다(안드로이드) */
+    if (view.startsWith('wait:') && navigator.vibrate) navigator.vibrate(25);
     view = key;
     const N = S.ord.length, p = S.ord.indexOf(me), c = (((p - offOf(S.of, S.r)) % N) + N) % N, ch = S.ch[c];
     const lim = () => Math.max(3, Math.min(SEC, left() - 1));
     if (S.r === 0) {
       /* 누가 시작을 누르는 순간 다른 앱에 가 있던 친구도 따라올 수 있게 3초 세고, 그동안 제시어를 미리 보여 준다. */
       const pre = Math.min(PRE, Math.floor(left() - SEC - 2));
-      const go = () => { if (view !== key) return; view = key + ':draw'; draw(ch.p, (st) => submit(key, '', st), false, lim(), '', null, left); };
+      const go = () => { if (view !== key) return; view = key + ':draw'; drawInk(); draw(ch.p, (st) => submit(key, '', st), false, lim(), '', null, left); };
       if (pre < 1) { go(); return; }
       show(`${topPlain(`1 / ${S.R}바퀴`)}<div class="ready"><p class="lab">네 제시어 · ${SEC}초</p><div class="word" id="wd">${esc(ch.p)}</div><p class="cd" id="cd" aria-live="assertive">${pre}</p></div>`, () => {
         fitWord($('#wd'));
@@ -1382,12 +1431,12 @@ function liveRoom(code) {
     <div class="gtimer" aria-hidden="true"><i id="gb"></i></div>
     <label class="vh" for="gs">뭐로 보여?</label><input type="text" id="gs" maxlength="16" enterkeyhint="go" placeholder="뭐로 보여? 보이는 대로 한 줄">
     <button class="btn" id="go" type="button">이걸 그리기<span class="bs" id="lt">${Math.max(0, Math.ceil(gLeft()))}</span></button>`, () => {
-      paintThumbs([{ strokes: decS(prev.s) }]); keepVisible($('#gs'), $('#go'));
+      paintThumbs([{ strokes: decS(prev.s) }]); keepVisible($('#gs'), $('#go')); inkSend('g', 0);
       const g0 = Math.max(1, gLeft());
       const go = (auto) => {
         let g = $('#gs').value.trim();
         if (!g && !auto) { nag($('#gs'), '뭐로 보이는지 한 줄 적어 주세요'); return; }
-        clearInterval(t); view = key + ':draw';
+        clearInterval(t); view = key + ':draw'; drawInk();
         if (g) draw(g, (st) => submit(key, g, st), false, lim(), '', null, left);
         else draw('보이는 대로 따라 그리기', (st) => submit(key, '뭔지 모르겠음', st), false, lim(), '맞히기 시간 끝\n위 그림을 따라 그려요', decS(prev.s), left);
       };
@@ -1403,8 +1452,13 @@ function liveRoom(code) {
   function waitRound() {
     const k = 'wait:' + S.gid + ':' + S.r, done = new Set([...(S.dn || []), me]);
     const dots = S.ord.map((id) => `<li class="${done.has(id) ? 'on' : ''}">${esc(nameOf(id))}</li>`).join('');
-    const rest = S.ord.filter((id) => !done.has(id) && id !== me).map(nameOf), wn = rest.length ? `${esc(rest.slice(0, 2).join(', '))}${rest.length > 2 ? ` 외 ${rest.length - 2}명` : ''} 기다리는 중 · ` : '';
-    if (view === k) { $('#ppl').innerHTML = `<ul class="ppl">${dots}</ul>`; const w = $('#wn'); if (w) w.innerHTML = wn; return; }
+    const restId = S.ord.filter((id) => !done.has(id) && id !== me), im = ink.key === S.gid + ':' + S.r ? ink.m : {};
+    const doing = (id) => { const x = im[id]; return !x && S.r ? '하는 중' : !x || x.ph === 'd' ? (x && x.n ? `그리는 중 · 획 ${x.n}` : '그리는 중') : '맞히는 중'; };
+    const wn = !restId.length ? '' : restId.length <= 2 ? restId.map((id) => `<b>${esc(nameOf(id))}</b> ${doing(id)}`).join('<br>') : `<b>${restId.length}명</b> 아직 하는 중`;
+    if (view === k) {
+      $('#ppl').innerHTML = `<ul class="ppl">${dots}</ul>`; const w = $('#wn'); if (w) w.innerHTML = wn;
+      const pb = $('#pk'); if (pb) pb.hidden = !restId.length; return;
+    }
     view = k;
     const N = S.ord.length, p = S.ord.indexOf(me), o0 = offOf(S.of, S.r), o1 = offOf(S.of, S.r + 1);
     const nxt = nameOf(S.ord[(((p - o0 + o1) % N) + N) % N]), prv = nameOf(S.ord[(((p + o0 - o1) % N) + N) % N]);
@@ -1413,15 +1467,17 @@ function liveRoom(code) {
     const say = S.r + 1 < S.R ? `<b>${esc(nxt)}</b>한테 간다<span>다음엔 ${esc(prv)} 그림이 와요</span>` : '<b>마지막 그림</b><span>다 그리면 바로 다 같이 공개</span>';
     show(`${topPlain(`${S.r + 1} / ${S.R}바퀴`)}<h1>다 그렸다</h1>
     <div class="mine wt">${myPic ? '<div class="frame sm"><canvas role="img" class="th" data-i="0" aria-label="방금 그린 그림"></canvas></div>' : ''}<p>${say}</p></div>
-    <div id="ppl"><ul class="ppl">${dots}</ul></div><p class="hint"><span id="wn">${wn}</span><b id="wlt">${Math.ceil(left())}</b>초 남음</p>${csLine()}`, () => {
+    <div id="ppl"><ul class="ppl">${dots}</ul></div><p class="doing" id="wn" aria-live="polite">${wn}</p><p class="hint"><b id="wlt">${Math.ceil(left())}</b>초 남음</p>
+    <button class="txt" id="pk" type="button"${restId.length ? '' : ' hidden'}>빨리 하라고 재촉하기</button>${csLine()}`, () => {
       if (myPic) paintThumbs([{ strokes: mineSt.strokes }]);
+      const pb = $('#pk'); pb.onclick = () => { send({ k: 'pk' }); pb.disabled = true; pb.textContent = '재촉했다 ㅋㅋ'; if (navigator.vibrate) navigator.vibrate(12); setTimeout(() => { if (pb.isConnected) { pb.disabled = false; pb.textContent = '빨리 하라고 재촉하기'; } }, 4000); };
       const t = setInterval(() => { const lt = $('#wlt'); if (!lt) { clearInterval(t); return; } lt.textContent = Math.ceil(left()); }, 500);
     });
   }
   /* 웃음: 누르면 모두의 화면에 "이름 ㅋㅋㅋ"가 잠깐 떠오른다. 장마다 센 수로 제일 웃긴 순간을 고른다. */
-  function pop(n) {
-    if (S.ph !== 'show') return;
-    const el = document.createElement('div'); el.className = 'lol'; el.textContent = `${n} ㅋㅋㅋ`;
+  function pop(n, raw) {
+    if (S.ph !== (raw ? 'play' : 'show')) return;
+    const el = document.createElement('div'); el.className = 'lol' + (raw ? ' poke' : ''); el.textContent = raw ? n : `${n} ㅋㅋㅋ`;
     el.style.setProperty('--x', Math.round((Math.random() - 0.5) * 140) + 'px');
     document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
     const lc = $('#lc'); if (lc) lc.textContent = S.lol[S.sh.c] || '';
